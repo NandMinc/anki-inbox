@@ -44,7 +44,7 @@ export function createApp(config: Config, store: Store): Hono<Env> {
   };
 
   app.onError((error, c) => {
-    if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
+    if (error instanceof HTTPException) return c.json({ error: error.message, message: error.message }, error.status);
     console.error(error);
     return c.json({ error: 'Something went wrong.' }, 500);
   });
@@ -110,7 +110,8 @@ export function createApp(config: Config, store: Store): Hono<Env> {
         url: optionalText(source.url, 'source.url', 2000),
       },
     });
-    return c.json(item, 201);
+    // `message` is what the iPhone Shortcut shows, for errors too.
+    return c.json({ ...item, message: `Saved ${item.text}` }, 201);
   });
 
   // Review page

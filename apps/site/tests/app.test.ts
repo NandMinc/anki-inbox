@@ -53,6 +53,8 @@ describe('access', () => {
     const a = browser('a@example.com');
     const phone = device(a.user.id, 'capture');
     expect((await phone('/api/captures', 'POST', { text: '猫', source: { kind: 'ios-shortcut' } })).status).toBe(201);
+    expect(await (await phone('/api/captures', 'POST', { text: '猫' })).json()).toMatchObject({ message: 'Saved 猫' });
+    expect(await (await phone('/api/captures', 'POST', { text: '' })).json()).toMatchObject({ message: 'text is missing.' });
     expect((await phone('/api/captures?status=incoming')).status).toBe(403);
     expect((await phone('/api/agent/work')).status).toBe(403);
     const [key] = store.keys(a.user.id);
