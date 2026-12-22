@@ -3,6 +3,7 @@
 Capture Japanese words on any device, approve them on a review site, and get the same Anki cards Yomitan makes.
 Solo project (Matt); friends may use it, each with a private inbox. iPhone capture first; a visual-novel text hooker and other sources come later.
 Design: `docs/DESIGN.md` (read before feature work). Status: `docs/PROGRESS.md` (read at session start).
+Here to host the site? Everything is in `docs/HOSTING.md`.
 
 ## Commands
 | Command | What |
@@ -19,6 +20,7 @@ Design: `docs/DESIGN.md` (read before feature work). Status: `docs/PROGRESS.md` 
 - `packages/core/`: pure logic shared by every app (capture shape, reading choice, field templates). No I/O.
 - `apps/site/`: Hono + SQLite server (`app.ts` routes, `store.ts` data) and the plain-JS page in `public/`
 - `apps/pc/`: Windows side; `agent.ts` serves the site; talks to Yomitan (`yomitan.ts`) and Anki (`anki.ts`), joined in `pipeline.ts`
+- `Dockerfile`, `compose.yaml`, `.github/workflows/publish.yml`: tested image on every push to `main` (`docs/HOSTING.md`)
 - `docs/`: design and progress
 - Planned: `apps/hook/` (visual-novel text)
 

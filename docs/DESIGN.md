@@ -37,5 +37,4 @@ plan on driving an existing hook engine (check its licence) with OCR as a fallba
 - 2026-12-22: Notes get the tag `anki-inbox`. Why: easy to find or undo.
 
 ## Open questions
-- Hosting: friend's server; needs HTTPS, a Dockerfile and a backup of the database file.
 - JMdict on the site, if waiting for the PC's lookup turns out to be annoying?

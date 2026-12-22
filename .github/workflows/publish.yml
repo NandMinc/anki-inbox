@@ -1,0 +1,62 @@
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Build
+        run: docker build --platform linux/amd64 -t anki-inbox:test .
+
+      # Runs it locked down like the server does, twice on the same volume to prove the data folder works.
+      - name: Check the image
+        run: |
+          lockdown="--read-only --cap-drop ALL --security-opt no-new-privileges"
+          if docker run --rm $lockdown -e PUBLIC_URL=https://inbox.example anki-inbox:test > refused.log 2>&1; then
+            echo "Started without Google sign-in configured"; exit 1
+          fi
+          grep -q "GOOGLE_CLIENT_ID" refused.log
+          for attempt in 1 2; do
+            docker run -d --name site $lockdown -v inbox-data:/data -p 4680:4680 \
+              -e PUBLIC_URL=https://inbox.example -e GOOGLE_CLIENT_ID=ci -e GOOGLE_CLIENT_SECRET=ci -e ALLOWED_EMAILS=ci@example.com anki-inbox:test
+            curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:4680/healthz || { docker logs site; exit 1; }
+            curl -fsS http://localhost:4680/ | grep -q "Anki Inbox"
+            test "$(curl -fsS http://localhost:4680/api/login-options)" = '{"google":true,"dev":false}'
+            docker exec site test -s /data/anki-inbox.db
+            docker stop site
+            test "$(docker inspect --format '{{.State.ExitCode}}' site)" = 0
+            docker rm site
+          done
+
+      - name: Push
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in "$GITHUB_SHA" main; do
+            docker tag anki-inbox:test "$image:$tag"
+            docker push "$image:$tag"
+          done

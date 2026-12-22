@@ -1,12 +1,13 @@
 # Anki Inbox: progress
 
 ## Now
-- Step 2: site and PC agent work locally with the test login. Google sign-in is written but untested until Matt adds a client ID.
+- Step 2: site and PC agent work locally with the test login. Google accepts the client ID.
+- Site is packaged for a friend's server (`docs/HOSTING.md`).
 
 ## Next
-1. Matt sets up Google sign-in and approves a first real word through the site.
+1. Host the site, point `.env` at it, and approve a first real word through it.
 2. iPhone Shortcut: text, then screenshots.
-3. Dockerfile and move to the friend's server (Google sign-in on a phone needs HTTPS). Start the agent at Windows login.
+3. Start the agent at Windows login.
 
 ## Gotchas
 - `node:sqlite` prints an ExperimentalWarning on Node 22. Harmless.

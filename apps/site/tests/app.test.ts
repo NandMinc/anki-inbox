@@ -98,6 +98,13 @@ describe('inbox', () => {
   });
 });
 
+it('refuses to go public half-configured', () => {
+  const ready = { PUBLIC_URL: 'https://inbox.example', GOOGLE_CLIENT_ID: 'i', GOOGLE_CLIENT_SECRET: 's', ALLOWED_EMAILS: 'a@example.com' };
+  expect(loadConfig(ready).publicUrl).toBe('https://inbox.example');
+  for (const name of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'ALLOWED_EMAILS']) expect(() => loadConfig({ ...ready, [name]: '' })).toThrow(name);
+  expect(() => loadConfig({ ...ready, PUBLIC_URL: 'http://inbox.example' })).toThrow('https');
+});
+
 describe('sign-in', () => {
   const token = (claims: object) => `x.${Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'id', exp: 2000, email_verified: true, email: 'A@example.com', sub: '1', ...claims })).toString('base64url')}.x`;
   it('accepts only a valid Google token', () => {

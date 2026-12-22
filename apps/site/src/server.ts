@@ -3,7 +3,13 @@ import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { Store } from './store.ts';
 
-const config = loadConfig(process.env);
+let config;
+try {
+  config = loadConfig(process.env);
+} catch (error) {
+  console.error((error as Error).message);
+  process.exit(1);
+}
 const store = new Store(config.database);
 const server = serve({ fetch: createApp(config, store).fetch, hostname: config.host, port: config.port }, () => {
   console.log(`Anki Inbox: ${config.publicUrl}`);

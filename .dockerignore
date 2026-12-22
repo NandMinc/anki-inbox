@@ -1,0 +1,10 @@
+# Only what the image needs. Keeps .env and local databases out of the build.
+*
+!package.json
+!package-lock.json
+!packages
+!apps
+**/node_modules
+**/tests
+**/.env*
+**/*.db*

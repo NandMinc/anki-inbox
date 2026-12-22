@@ -21,6 +21,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = env;
   const allowedEmails = new Set((env.ALLOWED_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
   if (devUser) allowedEmails.add(devUser);
+  if (new URL(publicUrl).hostname !== 'localhost') {
+    const missing = Object.entries({ GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, ALLOWED_EMAILS: allowedEmails.size })
+      .filter(([, value]) => !value).map(([name]) => name);
+    if (missing.length) throw new Error(`Set ${missing.join(', ')}. Without them nobody can sign in.`);
+    if (!publicUrl.startsWith('https:')) throw new Error('PUBLIC_URL must start with https://. Google sign-in needs it.');
+  }
   return {
     host, port, publicUrl, devUser, allowedEmails,
     database: env.DATABASE || 'anki-inbox.db',

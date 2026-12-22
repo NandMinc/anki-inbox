@@ -1,0 +1,18 @@
+# For the server. Fill in the values marked CHANGE, or set them in the host's app settings.
+services:
+  anki-inbox:
+    image: ghcr.io/eassunkim/anki-inbox:main
+    restart: unless-stopped
+    user: "568:568"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "4680:4680"
+    volumes:
+      - /CHANGE/path/to/anki-inbox:/data # must be writable by 568:568
+    environment:
+      PUBLIC_URL: https://CHANGE.example.com
+      GOOGLE_CLIENT_ID: CHANGE
+      GOOGLE_CLIENT_SECRET: CHANGE
+      ALLOWED_EMAILS: CHANGE@example.com,CHANGE2@example.com
