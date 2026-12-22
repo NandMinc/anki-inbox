@@ -16,6 +16,7 @@
 - Yomitan matches prefixes of the text too, so filter on `sources[].originalText`.
 
 ## Log (last ~10; older entries go to docs/archive/)
+- 2026-12-22: Moved to `NandMinc/anki-inbox`, public.
 - 2026-12-22: Added the review site, Google sign-in, device keys and the PC agent.
 - 2026-12-22: Fixed sentences and reading choice against real data; first real card added.
 - 2026-12-22: Project created with `core` and the PC command line tool.
