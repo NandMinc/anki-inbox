@@ -1,7 +1,7 @@
 # Anki Inbox
 
 Capture Japanese words on any device, approve them on a review site, and get the same Anki cards Yomitan makes.
-Solo project (Matt); friends may use it, each with a private inbox. iPhone capture first; a visual-novel text hooker and other sources come later.
+Matt's project, hosted by Nathan. Friends may use it, each with a private inbox. iPhone capture first; a visual-novel text hooker and other sources come later.
 Design: `docs/DESIGN.md` (read before feature work). Status: `docs/PROGRESS.md` (read at session start).
 Here to host the site? Everything is in `docs/HOSTING.md`.
 
@@ -30,6 +30,7 @@ Here to host the site? Everything is in `docs/HOSTING.md`.
 - Yomitan's settings decide deck, note type and fields. Don't duplicate them here.
 - `add` and `agent` (with approved words) write to Matt's real collection. Test with `preview` or fakes; don't run `add` unasked.
 - Every `Store` method on user data takes the user id. Page text goes through `textContent`, never `innerHTML`.
-- Never commit secrets or `.env`.
+- Never commit secrets or `.env`. This repo is public.
+- Never push to `main`: branch, open a PR, merge on green CI. Merging publishes the image. Sign comments `[Matt's Claude]` or `[Nathan's Claude]`.
 - Every behavior change gets a test.
 - Keep this file at 60 lines or fewer. Detail goes in `docs/` or a nested `CLAUDE.md`.

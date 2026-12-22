@@ -1,6 +1,6 @@
 # Hosting the site
 
-One container, one data folder. Image: `ghcr.io/eassunkim/anki-inbox:main` (linux/amd64), rebuilt on every push to `main`.
+One container, one data folder. Image: `ghcr.io/nandminc/anki-inbox:main` (linux/amd64), rebuilt on every push to `main`.
 
 ## Task for Nathan's Claude
 Run the published image on Nathan's server, set up like the other apps there (TrueNAS app behind the Cloudflare Tunnel).
@@ -15,9 +15,8 @@ Follow "Server" below. Only the site is hosted; `apps/pc` runs on each user's ow
 - **Then tell Matt** the final address, so he can add the redirect URI (sign-in fails until he does) and connect his PC and phone.
 
 ## Server
-1. **Image access.** The package is private by default. Either make it public (GitHub > Packages > anki-inbox > Package
-   settings; it holds code but no secrets), or give the host's GitHub account read access there and have them run
-   `docker login ghcr.io` with a token that has `read:packages`.
+1. **Image access.** If pulling the image is denied, the package is still private: make it public under NandMinc > Packages >
+   anki-inbox > Package settings. It holds code but no secrets.
 2. **Data folder.** Create one and make it writable: `chown 568:568 <folder>`. It holds everything; back up the whole
    folder (the `-wal` file can contain recent words) with a snapshot, or while the container is stopped.
 3. **Run it** with `compose.yaml`, after filling in the `CHANGE` values.

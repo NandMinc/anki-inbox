@@ -58,5 +58,6 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for tag in "$GITHUB_SHA" main; do
             docker tag anki-inbox:test "$image:$tag"
-            docker push "$image:$tag"
+            # The registry sometimes refuses a first push that then works unchanged.
+            docker push "$image:$tag" || { sleep 10; docker push "$image:$tag"; }
           done

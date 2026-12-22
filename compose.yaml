@@ -1,7 +1,7 @@
 # For the server. Fill in the values marked CHANGE, or set them in the host's app settings.
 services:
   anki-inbox:
-    image: ghcr.io/eassunkim/anki-inbox:main
+    image: ghcr.io/nandminc/anki-inbox:main
     restart: unless-stopped
     user: "568:568"
     read_only: true
