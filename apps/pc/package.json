@@ -1,0 +1,1 @@
+{ "name": "@anki-inbox/pc", "version": "0.0.0", "private": true, "type": "module", "dependencies": { "@anki-inbox/core": "*" } }
