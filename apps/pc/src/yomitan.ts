@@ -1,4 +1,4 @@
-import type { CardFormat, TermEntry } from '@anki-inbox/core';
+import type { CardFormat, TermEntry, Tokens } from '@anki-inbox/core';
 
 export interface Media {
   ankiFilename: string;
@@ -17,6 +17,7 @@ export interface Yomitan {
   version(): Promise<string>;
   cardFormats(): Promise<CardFormat[]>;
   termEntries(term: string): Promise<TermEntry[]>;
+  tokenize(text: string): Promise<Tokens>;
   ankiFields(text: string, markers: string[], options: { maxEntries?: number; includeMedia: boolean }): Promise<AnkiFields>;
 }
 
@@ -38,6 +39,10 @@ export function yomitanClient(url: string): Yomitan {
     version: async () => (await call<{ version: string }>('yomitanVersion')).version,
     cardFormats: () => call<CardFormat[]>('ankiCardFormats'),
     termEntries: async (term) => (await call<{ dictionaryEntries: TermEntry[] }>('termEntries', { term })).dictionaryEntries,
+    tokenize: async (text) => {
+      const [result] = await call<{ content: Tokens }[]>('tokenize', { text, scanLength: 16 });
+      return result?.content ?? [];
+    },
     ankiFields: (text, markers, options) => call<AnkiFields>('ankiFields', { text, type: 'term', markers, ...options }),
   };
 }

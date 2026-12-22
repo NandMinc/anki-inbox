@@ -13,11 +13,12 @@ function fakeYomitan(): Yomitan {
   return {
     version: async () => 'test',
     cardFormats: async () => [format],
-    termEntries: async (term) => readings.map((reading) => ({ headwords: [{ term, reading, sources: [{ originalText: term, isPrimary: true }] }] })),
+    termEntries: async (term) => readings.map((reading) => ({ score: 0, definitions: [{ dictionary: 'Jitendex' }], frequencies: [{ headwordIndex: 0 }], headwords: [{ term, reading, sources: [{ originalText: term, isPrimary: true }] }] })),
+    tokenize: async (text) => [[{ text, reading: '' }]],
     ankiFields: vi.fn<Yomitan['ankiFields']>(async (text, _markers, { maxEntries = readings.length }) => {
       const used = readings.slice(0, maxEntries);
       return {
-        fields: used.map((reading) => ({ expression: text, reading, audio: `[sound:${reading}.mp3]`, sentence: text })),
+        fields: used.map((reading) => ({ expression: text, reading, audio: `[sound:${reading}.mp3]`, sentence: text, glossary: '<div data-sc-content="example-sentence-a">辞書の例。</div>' })),
         dictionaryMedia: [],
         audioMedia: used.map((reading) => ({ ankiFilename: `${reading}.mp3`, content: 'AA==' })),
       };
@@ -49,6 +50,11 @@ describe('buildCard', () => {
       },
     });
   });
+});
+
+it('falls back to a dictionary example when no sentence was captured', async () => {
+  const result = await buildCard(fakeYomitan(), format, { text: '辛い', source: { kind: 'test' } }, { reading: 'つらい' });
+  expect(result).toMatchObject({ kind: 'built', card: { note: { fields: { Sentence: '辞書の例。' } } } });
 });
 
 describe('addCard', () => {

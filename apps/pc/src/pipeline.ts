@@ -1,5 +1,5 @@
 import {
-  contextMarkers, markersIn, renderFields, resolveCandidates,
+  contextMarkers, exampleSentence, markersIn, renderFields, resolveCandidates,
   type Candidate, type Capture, type CardFormat,
 } from '@anki-inbox/core';
 import type { Anki, Note } from './anki.ts';
@@ -28,15 +28,9 @@ export function pickFormat(formats: CardFormat[], name?: string): CardFormat {
 export async function buildCard(
   yomitan: Yomitan, format: CardFormat, capture: Capture, choice: Partial<Candidate> = {},
 ): Promise<BuildResult> {
-  const resolution = resolveCandidates(capture.text, await yomitan.termEntries(capture.text));
-  if (resolution.kind === 'not-found') return resolution;
-
-  const all = resolution.kind === 'clear' ? [resolution.candidate] : resolution.candidates;
-  const matches = all.filter(
-    (c) => (!choice.term || c.term === choice.term) && (!choice.reading || c.reading === choice.reading),
-  );
-  const [candidate] = matches;
-  if (!candidate || matches.length > 1) return { kind: 'ambiguous', candidates: matches.length ? matches : all };
+  const resolution = resolveCandidates(capture.text, await yomitan.termEntries(capture.text), choice);
+  if (resolution.kind !== 'clear') return resolution;
+  const { candidate } = resolution;
 
   // First pass finds the entry's position cheaply; the second fetches audio up to that entry only.
   const identity = await yomitan.ankiFields(capture.text, ['expression', 'reading'], { includeMedia: false });
@@ -46,11 +40,13 @@ export async function buildCard(
   if (index < 0) {
     throw new Error(`Yomitan found ${candidate.term} (${candidate.reading}) but returned no card for it. Is result grouping set to "Group term-reading pairs"?`);
   }
-  const rendered = await yomitan.ankiFields(capture.text, markersIn(format), { maxEntries: index + 1, includeMedia: true });
+  const rendered = await yomitan.ankiFields(capture.text, [...new Set([...markersIn(format), 'glossary'])], { maxEntries: index + 1, includeMedia: true });
   const values = rendered.fields[index];
   if (!values) throw new Error(`Yomitan returned no fields for ${candidate.term} (${candidate.reading}).`);
 
-  const fields = renderFields(format, { ...values, ...contextMarkers(capture) });
+  const sentence = capture.sentence?.trim() || exampleSentence(values.glossary ?? '');
+  const tokens = sentence ? await yomitan.tokenize(sentence) : [];
+  const fields = renderFields(format, { ...values, ...contextMarkers({ ...capture, sentence }, tokens) });
   const html = Object.values(fields).join('\n');
   return {
     kind: 'built',
