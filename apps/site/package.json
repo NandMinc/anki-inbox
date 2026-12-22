@@ -1,0 +1,1 @@
+{"name":"@anki-inbox/site","version":"0.0.0","private":true,"type":"module","dependencies":{"@anki-inbox/core":"*","@hono/node-server":"^2.1.13","hono":"^5.0.5"}}

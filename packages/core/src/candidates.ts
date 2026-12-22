@@ -1,7 +1,11 @@
+import { shortGloss } from './gloss.ts';
+
 /** A dictionary entry the captured text could mean, identified by spelling + reading. */
 export interface Candidate {
   term: string;
   reading: string;
+  /** Short meaning, for display only. */
+  gloss?: string;
 }
 
 /** The parts of Yomitan's `termEntries` response we rely on. */
@@ -13,7 +17,7 @@ export interface TermEntry {
     reading: string;
     sources: { originalText: string; isPrimary: boolean }[];
   }[];
-  definitions: { dictionary: string }[];
+  definitions: { dictionary: string; entries?: unknown[] }[];
   frequencies: { headwordIndex: number }[];
 }
 
@@ -37,9 +41,11 @@ export function resolveCandidates(text: string, entries: TermEntry[], choice: Pa
       // Yomitan also matches prefixes (辛い finds 辛); only whole-text matches count.
       if (!sources.some((s) => s.isPrimary && s.originalText === text)) return;
       // Yomitan leaves the reading empty for some kana-only words.
-      const candidate = { term, reading: reading || term };
-      const key = JSON.stringify(candidate);
+      const identity = { term, reading: reading || term };
+      const key = JSON.stringify(identity);
       const previous = found.get(key);
+      const candidate: Candidate = previous?.candidate ?? identity;
+      candidate.gloss ??= shortGloss(definitions);
       found.set(key, {
         candidate,
         standard: (previous?.standard ?? false) || (!isName && score >= 0),

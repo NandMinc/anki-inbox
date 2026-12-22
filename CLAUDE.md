@@ -1,7 +1,7 @@
 # Anki Inbox
 
 Capture Japanese words on any device, approve them on a review site, and get the same Anki cards Yomitan makes.
-Solo project (Matt). iPhone capture first; a visual-novel text hooker and other sources come later.
+Solo project (Matt); friends may use it, each with a private inbox. iPhone capture first; a visual-novel text hooker and other sources come later.
 Design: `docs/DESIGN.md` (read before feature work). Status: `docs/PROGRESS.md` (read at session start).
 
 ## Commands
@@ -11,19 +11,23 @@ Design: `docs/DESIGN.md` (read before feature work). Status: `docs/PROGRESS.md` 
 | `npm run pc -- doctor` | Check Yomitan API, card format and AnkiConnect |
 | `npm run pc -- preview <word>` | Show the card without touching Anki |
 | `npm run pc -- add <word>` | Add the card to Anki and sync |
+| `npm run site` | Review site at http://localhost:4680 (settings in `.env`) |
+| `npm run pc -- agent` | Look up new words and add approved ones; writes to Anki |
 | `npm test` / `npm run typecheck` | Run both before committing |
 
 ## Map
 - `packages/core/`: pure logic shared by every app (capture shape, reading choice, field templates). No I/O.
-- `apps/pc/`: Windows side; talks to Yomitan (`yomitan.ts`) and Anki (`anki.ts`), joined in `pipeline.ts`
+- `apps/site/`: Hono + SQLite server (`app.ts` routes, `store.ts` data) and the plain-JS page in `public/`
+- `apps/pc/`: Windows side; `agent.ts` serves the site; talks to Yomitan (`yomitan.ts`) and Anki (`anki.ts`), joined in `pipeline.ts`
 - `docs/`: design and progress
-- Planned: `apps/site/` (inbox API + review page), `apps/hook/` (visual-novel text)
+- Planned: `apps/hook/` (visual-novel text)
 
 ## Rules
 - Every source produces a `Capture`. Nothing downstream may branch on `source.kind`.
 - Never guess between readings: ambiguous words go to Matt.
 - Yomitan's settings decide deck, note type and fields. Don't duplicate them here.
-- `add` writes to Matt's real collection. Test with `preview` or fakes; don't run `add` unasked.
+- `add` and `agent` (with approved words) write to Matt's real collection. Test with `preview` or fakes; don't run `add` unasked.
+- Every `Store` method on user data takes the user id. Page text goes through `textContent`, never `innerHTML`.
 - Never commit secrets or `.env`.
 - Every behavior change gets a test.
 - Keep this file at 60 lines or fewer. Detail goes in `docs/` or a nested `CLAUDE.md`.

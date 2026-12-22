@@ -8,7 +8,8 @@ approves the day's words in one sitting, and the usual Yomitan-style cards appea
 ```
 sources ──Capture──> site: INCOMING ──approve──> OUTGOING ──PC agent──> Yomitan API ──> AnkiConnect ──> ADDED
 ```
-The site must work while the PC is off. The PC agent polls the site, so nothing connects in to the PC.
+The PC agent polls the site, so nothing connects in to the PC. It does two jobs: sends the reading choices for new words,
+and turns approved words into cards. Words can be captured and approved while the PC is off; choices appear once it has looked.
 
 ## Adding a source
 A source only has to produce a `Capture` (`packages/core/src/capture.ts`) and post it to the site's intake.
@@ -23,8 +24,12 @@ For visual novels, the display and capture page is ordinary work. Hooking text o
 plan on driving an existing hook engine (check its licence) with OCR as a fallback, rather than writing one.
 
 ## Decisions
+- 2026-12-22: Self-hosted Node + SQLite instead of Cloudflare. Why: it will run on a friend's server; one process, one file.
+- 2026-12-22: Google sign-in limited to `ALLOWED_EMAILS`, checked on every request. Why: friends will use it, strangers shouldn't.
+- 2026-12-22: Per-device keys: phone keys can only add words, PC keys can also read and complete them. Why: a lost phone key exposes nothing.
+- 2026-12-22: Reading choices come from each user's own Yomitan through the agent, not a JMdict copy on the site. Why: exact match with the final card, no second dictionary.
 - 2026-12-22: Cards come from Yomitan's local API, including deck, note type and fields. Why: identical to existing cards, no second config.
-- 2026-12-22: Match entries by spelling + reading. Why: the site can offer choices from JMdict while Yomitan is offline.
+- 2026-12-22: Match entries by spelling + reading. Why: stable across lookups, unlike a position in the results.
 - 2026-12-22: Site with its own database, not a GitHub repo as the queue. Why: no GitHub token on the phone or in the browser.
 - 2026-12-22: Sentence is the captured one, else the first Jitendex example in the glossary, else empty. It also fills `{clipboard-text}`, which Matt's template uses for its Sentence field.
 - 2026-12-22: Hide readings that are name-only (JMnedict), negative-score, or without frequency data when better ones exist; they can still be chosen explicitly. Why: 図書館 and 猫 should not need review.
@@ -32,4 +37,5 @@ plan on driving an existing hook engine (check its licence) with OCR as a fallba
 - 2026-12-22: Notes get the tag `anki-inbox`. Why: easy to find or undo.
 
 ## Open questions
-- Hosting: Cloudflare (Workers + D1) is the plan; needs Matt's account.
+- Hosting: friend's server; needs HTTPS, a Dockerfile and a backup of the database file.
+- JMdict on the site, if waiting for the PC's lookup turns out to be annoying?

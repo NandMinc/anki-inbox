@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Anki Inbox</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="login" hidden>
+    <h1>Anki Inbox</h1>
+    <p>Save words anywhere, approve them here, find them in Anki.</p>
+    <p id="login-error" class="problem" hidden></p>
+    <a id="google" class="button primary" href="/auth/google" hidden>Sign in with Google</a>
+    <a id="dev" class="button" href="/auth/dev" hidden>Continue as local test user</a>
+    <p id="no-login" hidden>Sign-in isn't set up yet. See <code>.env.example</code>.</p>
+  </main>
+
+  <div id="app" hidden>
+    <header>
+      <h1>Anki Inbox</h1>
+      <button id="open-devices" type="button">Devices</button>
+      <button id="logout" type="button">Sign out</button>
+    </header>
+    <form id="add">
+      <input name="text" lang="ja" placeholder="Add a word" aria-label="Word" required maxlength="100" autocomplete="off">
+      <input name="sentence" lang="ja" placeholder="Sentence (optional)" aria-label="Sentence" maxlength="1000" autocomplete="off">
+      <button class="primary">Add</button>
+    </form>
+    <nav id="tabs" aria-label="Lists">
+      <button type="button" data-status="incoming">Incoming <span></span></button>
+      <button type="button" data-status="approved">Outgoing <span></span></button>
+      <button type="button" data-status="added">Added <span></span></button>
+    </nav>
+    <button id="approve-clear" class="primary" type="button" hidden></button>
+    <ul id="list"></ul>
+    <p id="empty" hidden></p>
+  </div>
+
+  <dialog id="devices" aria-labelledby="devices-title">
+    <h2 id="devices-title">Devices</h2>
+    <p>Each device gets its own key. Remove one to cut that device off.</p>
+    <ul id="keys"></ul>
+    <form id="new-key">
+      <select name="scope" aria-label="Device type">
+        <option value="capture">Phone (can only add words)</option>
+        <option value="agent">PC (makes the cards)</option>
+      </select>
+      <input name="name" placeholder="Name, e.g. iPhone" aria-label="Device name" required maxlength="60" autocomplete="off">
+      <button class="primary">Create key</button>
+    </form>
+    <div id="secret" hidden>
+      <p>Copy this now. It won't be shown again.</p>
+      <code></code>
+      <button id="copy-secret" type="button">Copy</button>
+    </div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <p id="toast" role="status" hidden></p>
+</body>
+</html>

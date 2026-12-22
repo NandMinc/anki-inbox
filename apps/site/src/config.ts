@@ -1,0 +1,29 @@
+export interface Config {
+  host: string;
+  port: number;
+  publicUrl: string;
+  database: string;
+  google: { clientId: string; clientSecret: string } | null;
+  /** Lower-case emails that may use the site. */
+  allowedEmails: Set<string>;
+  /** Email signed in by /auth/dev without Google. Local use only. */
+  devUser: string | null;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv): Config {
+  const host = env.HOST || '127.0.0.1';
+  const port = Number(env.PORT || 4680);
+  const publicUrl = new URL(env.PUBLIC_URL || `http://localhost:${port}`).origin;
+  const devUser = env.DEV_LOGIN === '1' ? 'dev@localhost' : null;
+  if (devUser && (!['127.0.0.1', 'localhost', '::1'].includes(host) || new URL(publicUrl).hostname !== 'localhost')) {
+    throw new Error('DEV_LOGIN skips sign-in, so it only works on localhost. Remove it, or unset HOST and PUBLIC_URL.');
+  }
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = env;
+  const allowedEmails = new Set((env.ALLOWED_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
+  if (devUser) allowedEmails.add(devUser);
+  return {
+    host, port, publicUrl, devUser, allowedEmails,
+    database: env.DATABASE || 'anki-inbox.db',
+    google: clientId && clientSecret ? { clientId, clientSecret } : null,
+  };
+}

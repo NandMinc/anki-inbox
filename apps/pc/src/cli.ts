@@ -1,12 +1,15 @@
 import { parseArgs } from 'node:util';
 import { ankiClient } from './anki.ts';
+import { runForever, runOnce } from './agent.ts';
 import { addCard, buildCard, pickFormat } from './pipeline.ts';
+import { siteClient } from './site.ts';
 import { yomitanClient } from './yomitan.ts';
 
 const USAGE = `Usage:
   npm run pc -- doctor
   npm run pc -- preview <word> [--reading <kana>] [--term <spelling>] [--sentence <text>]
-  npm run pc -- add <word>     (same options; adds the card, then syncs Anki)`;
+  npm run pc -- add <word>     (same options; adds the card, then syncs Anki)
+  npm run pc -- agent [--once]  Serve the site: look up new words and add approved ones`;
 
 const yomitan = yomitanClient(process.env.YOMITAN_URL ?? 'http://127.0.0.1:19633');
 const anki = ankiClient(process.env.ANKI_URL ?? 'http://127.0.0.1:8765');
@@ -31,10 +34,19 @@ async function doctor(): Promise<void> {
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { reading: { type: 'string' }, term: { type: 'string' }, sentence: { type: 'string' } },
+    options: { reading: { type: 'string' }, term: { type: 'string' }, sentence: { type: 'string' }, once: { type: 'boolean' } },
   });
   const [command, text] = positionals;
   if (command === 'doctor') return doctor();
+  if (command === 'agent') {
+    const key = process.env.SITE_KEY;
+    if (!key) throw new Error('Set SITE_KEY in .env. Create a "PC" key under Devices on the site.');
+    const log = (message: string) => console.log(`${new Date().toLocaleTimeString()}  ${message}`);
+    const deps = { site: siteClient(process.env.SITE_URL ?? 'http://localhost:4680', key), yomitan, anki, loadFormat, log };
+    if (values.once) return runOnce(deps);
+    log('Watching for words. Ctrl+C to stop.');
+    return runForever(deps, 15_000);
+  }
   if ((command !== 'preview' && command !== 'add') || !text) throw new Error(USAGE);
 
   const capture = { text, sentence: values.sentence, source: { kind: 'cli' } };

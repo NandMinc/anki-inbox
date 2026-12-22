@@ -7,3 +7,5 @@ dist/
 *.db
 *.sqlite
 CLAUDE.local.md
+*.db-shm
+*.db-wal
