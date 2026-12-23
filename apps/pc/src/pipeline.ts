@@ -52,7 +52,7 @@ export async function lookUp(yomitan: Yomitan, text: string): Promise<Resolution
 
 /** Builds the card Yomitan would have made. `choice` narrows an ambiguous word to one reading. */
 export async function buildCard(
-  yomitan: Yomitan, format: CardFormat, capture: Capture, choice: Partial<Candidate> = {},
+  yomitan: Yomitan, format: CardFormat, capture: Capture, choice: Partial<Candidate> = {}, image?: Media,
 ): Promise<BuildResult> {
   const resolution = resolveCandidates(capture.text, await yomitan.termEntries(capture.text), choice);
   if (resolution.kind !== 'clear') return resolution;
@@ -72,13 +72,16 @@ export async function buildCard(
 
   const sentence = capture.sentence?.trim() || exampleSentence(values.glossary ?? '');
   const tokens = sentence ? await yomitan.tokenize(sentence) : [];
-  const fields = renderFields(format, { ...values, ...contextMarkers({ ...capture, sentence }, tokens) });
+  const fields = renderFields(format, { ...values, ...contextMarkers({ ...capture, sentence }, tokens, image?.ankiFilename) });
   const html = Object.values(fields).join('\n');
+  if (image && !html.includes(image.ankiFilename)) {
+    throw new Error('Your Yomitan card format has no place for a picture. Add {clipboard-image} to a field, or remove the picture.');
+  }
   return {
     kind: 'built',
     card: {
       note: { deckName: format.deck, modelName: format.model, fields, tags: ['anki-inbox'] },
-      media: [...rendered.dictionaryMedia, ...rendered.audioMedia].filter((m) => html.includes(m.ankiFilename)),
+      media: [...rendered.dictionaryMedia, ...rendered.audioMedia, ...(image ? [image] : [])].filter((m) => html.includes(m.ankiFilename)),
     },
   };
 }

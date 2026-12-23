@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import type { ImageType } from './image.ts';
 import type { AgentResult, Candidate, Capture, InboxItem, InboxStatus, Resolution } from '@anki-inbox/core';
 
 export interface User { id: string; email: string }
@@ -13,6 +14,9 @@ const token = () => randomBytes(32).toString('base64url');
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex');
 
 type Row = Record<string, string | number | null>;
+
+/** Every captures column, plus the attached picture's hash. */
+const CAPTURES = 'SELECT *, (SELECT hash FROM images WHERE capture_id = captures.id) AS image FROM captures';
 
 /** All data access. Every method that touches a user's data takes the user id. */
 export class Store {
@@ -33,6 +37,8 @@ export class Store {
         id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
         text TEXT NOT NULL, sentence TEXT, source TEXT NOT NULL, status TEXT NOT NULL,
         lookup TEXT, choice TEXT, problem TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS images (
+        capture_id TEXT PRIMARY KEY REFERENCES captures ON DELETE CASCADE, hash TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL);
       CREATE INDEX IF NOT EXISTS captures_by_user ON captures (user_id, status, updated_at);
     `);
   }
@@ -97,18 +103,18 @@ export class Store {
   }
 
   item(userId: string, id: string): InboxItem | null {
-    const row = this.get('SELECT * FROM captures WHERE user_id = ? AND id = ?', userId, id);
+    const row = this.get(`${CAPTURES} WHERE user_id = ? AND id = ?`, userId, id);
     return row ? toItem(row) : null;
   }
 
   /** Lookups are only for reviewing, so the other lists leave them out: with previews they get big. */
   list(userId: string, status: InboxStatus): InboxItem[] {
-    const items = this.all('SELECT * FROM captures WHERE user_id = ? AND status = ? ORDER BY updated_at DESC, rowid DESC LIMIT 300', userId, status).map(toItem);
+    const items = this.all(`${CAPTURES} WHERE user_id = ? AND status = ? ORDER BY updated_at DESC, rowid DESC LIMIT 300`, userId, status).map(toItem);
     return status === 'incoming' ? items : items.map((item) => ({ ...item, lookup: null }));
   }
 
   needingLookup(userId: string): InboxItem[] {
-    return this.all("SELECT * FROM captures WHERE user_id = ? AND status = 'incoming' AND lookup IS NULL ORDER BY created_at LIMIT 50", userId).map(toItem);
+    return this.all(`${CAPTURES} WHERE user_id = ? AND status = 'incoming' AND lookup IS NULL ORDER BY created_at LIMIT 50`, userId).map(toItem);
   }
 
   edit(userId: string, id: string, { text, sentence }: { text?: string; sentence?: string }): boolean {
@@ -149,6 +155,24 @@ export class Store {
     return this.run('DELETE FROM captures WHERE user_id = ? AND id = ?', userId, id) > 0;
   }
 
+  // Pictures
+
+  setImage(userId: string, id: string, type: ImageType, data: Uint8Array): boolean {
+    if (this.item(userId, id)?.status !== 'incoming') return false;
+    const hash = createHash('sha256').update(data).digest('hex').slice(0, 16);
+    this.run('INSERT OR REPLACE INTO images VALUES (?, ?, ?, ?)', id, hash, type, data);
+    return true;
+  }
+
+  image(userId: string, id: string): { hash: string; type: ImageType; data: Buffer<ArrayBuffer> } | null {
+    const row = this.db.prepare('SELECT i.hash, i.type, i.data FROM images i JOIN captures c ON c.id = i.capture_id WHERE c.user_id = ? AND c.id = ?').get(userId, id);
+    return row ? { hash: String(row.hash), type: row.type as ImageType, data: Buffer.from(row.data as Uint8Array) } : null;
+  }
+
+  deleteImage(userId: string, id: string): boolean {
+    return this.item(userId, id)?.status === 'incoming' && this.run('DELETE FROM images WHERE capture_id = ?', id) > 0;
+  }
+
   /** Ignored if the word was edited while the agent was looking it up. */
   saveLookup(userId: string, id: string, text: string, lookup: Resolution): boolean {
     return this.run("UPDATE captures SET lookup = ? WHERE user_id = ? AND id = ? AND text = ? AND status = 'incoming'", JSON.stringify(lookup), userId, id, text) > 0;
@@ -162,14 +186,17 @@ export class Store {
     }
     // Not limited to approved items: once the card is in Anki, that's the truth.
     const problem = result.kind === 'duplicate' ? 'Already in Anki' : null;
-    return this.run("UPDATE captures SET status = 'added', problem = ?, updated_at = ? WHERE user_id = ? AND id = ?", problem, Date.now(), userId, id) > 0;
+    const saved = this.run("UPDATE captures SET status = 'added', problem = ?, updated_at = ? WHERE user_id = ? AND id = ?", problem, Date.now(), userId, id) > 0;
+    // The picture is in Anki now, so the server needn't keep it. A duplicate's picture went nowhere.
+    if (saved && result.kind === 'added') this.run('DELETE FROM images WHERE capture_id = ?', id);
+    return saved;
   }
 
   close(): void {
     this.db.close();
   }
 
-  private run(sql: string, ...values: (string | number | null)[]): number {
+  private run(sql: string, ...values: (string | number | null | Uint8Array)[]): number {
     return Number(this.db.prepare(sql).run(...values).changes);
   }
   private get(sql: string, ...values: (string | number | null)[]): Row | undefined {
@@ -185,6 +212,6 @@ function toItem(row: Row): InboxItem {
   return {
     id: String(row.id), text: String(row.text), sentence: row.sentence ? String(row.sentence) : undefined,
     source: json(row.source), status: row.status as InboxStatus, lookup: json(row.lookup), choice: json(row.choice),
-    problem: row.problem ? String(row.problem) : null, createdAt: Number(row.created_at),
+    problem: row.problem ? String(row.problem) : null, image: row.image ? String(row.image) : null, createdAt: Number(row.created_at),
   };
 }

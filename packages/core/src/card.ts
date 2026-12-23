@@ -37,10 +37,11 @@ export function renderFields(format: CardFormat, values: Record<string, string>)
  * fill these with the word itself; we supply them from the capture instead. {clipboard-text} gets the
  * sentence because that is what Matt's template (and Textractor habit) uses it for.
  */
-export function contextMarkers({ text, sentence = '', source }: Capture, tokens: Tokens = []): Record<string, string> {
+export function contextMarkers({ text, sentence = '', source }: Capture, tokens: Tokens = [], imageFile = ''): Record<string, string> {
   const at = sentence.indexOf(text);
   const found = at >= 0;
   const plain = escapeHtml(sentence);
+  const image = imageFile && `<img src="${escapeHtml(imageFile)}">`;
   return {
     sentence: plain,
     'sentence-furigana': furiganaHtml(tokens),
@@ -52,7 +53,7 @@ export function contextMarkers({ text, sentence = '', source }: Capture, tokens:
     url: escapeHtml(source.url ?? ''),
     'popup-selection-text': '',
     'clipboard-text': plain,
-    'clipboard-image': '',
-    screenshot: '',
+    'clipboard-image': image,
+    screenshot: image,
   };
 }

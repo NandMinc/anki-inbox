@@ -12,6 +12,8 @@ export interface InboxItem extends Capture {
   choice: Candidate | null;
   /** Something the user should know, e.g. why it came back from Outgoing. */
   problem: string | null;
+  /** Changes with the attached picture's content; null without one. */
+  image: string | null;
   createdAt: number;
 }
 

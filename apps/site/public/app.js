@@ -11,7 +11,8 @@ const picks = new Map();
 let lastShown = '';
 
 async function api(path, method = 'GET', body) {
-  const response = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+  const isFile = body instanceof Blob;
+  const response = await fetch(path, { method, headers: body && !isFile ? { 'content-type': 'application/json' } : {}, body: isFile ? body : body && JSON.stringify(body) });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401) { showLogin(); throw new Error('Please sign in again.'); }
   if (!response.ok) throw new Error(data.error ?? 'Something went wrong.');
@@ -63,11 +64,36 @@ function card(item) {
     note && el('p', { className: 'note', textContent: note }),
     incoming && shown?.preview ? previewBox(shown.preview, !item.sentence)
       : shown?.gloss && el('div', { className: 'gloss', textContent: shown.gloss }),
+    item.image && el('img', { className: 'picture', src: `${path}/image?v=${item.image}`, alt: 'Picture for the card' }),
     el('div', { className: 'actions' },
       incoming && shown && button('Send to Outgoing', send, 'primary'),
       incoming && button('Edit', () => { editing = item.id; }),
+      incoming && (item.image ? button('Remove image', () => api(`${path}/image`, 'DELETE'))
+        : el('button', { type: 'button', textContent: 'Add image', onclick: () => chooseImage(path) })),
       item.status === 'approved' && button('Move back', () => api(`${path}/unapprove`, 'POST', {})),
       button(item.status === 'added' ? 'Remove from list' : 'Delete', () => api(path, 'DELETE'))));
+}
+
+let imagePath = null;
+function chooseImage(path) {
+  imagePath = path;
+  $('#image-file').value = '';
+  $('#image-file').click();
+}
+
+/** Shrinks a picture to card size. Redrawing it also drops hidden data such as where a photo was taken. */
+async function shrink(file, longest = 1280) {
+  const picture = await createImageBitmap(file).catch(() => { throw new Error("Your browser can't open that picture."); });
+  const scale = Math.min(1, longest / Math.max(picture.width, picture.height));
+  const canvas = el('canvas', { width: Math.max(1, Math.round(picture.width * scale)), height: Math.max(1, Math.round(picture.height * scale)) });
+  const draw = canvas.getContext('2d');
+  draw.fillStyle = '#fff'; // JPEG has no transparency
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  if (!blob) throw new Error("Couldn't prepare that picture.");
+  return blob;
 }
 
 /** Tapping a reading only shows its card. Sending it is a separate button. */
@@ -148,6 +174,11 @@ $('#add').onsubmit = act(async ({ target }) => {
   target.reset();
   target.text.focus();
   status = 'incoming';
+});
+$('#image-file').onchange = act(async ({ target }) => {
+  const [file] = target.files;
+  const path = imagePath;
+  if (file && path) await api(`${path}/image`, 'PUT', await shrink(file));
 });
 $('#tabs').onclick = act(({ target }) => { status = target.closest('[data-status]')?.dataset.status ?? status; editing = null; });
 $('#approve-clear').onclick = act(() => api('/api/captures/approve-clear', 'POST', {}));
