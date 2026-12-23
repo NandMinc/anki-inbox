@@ -1,13 +1,12 @@
 # Anki Inbox: progress
 
 ## Now
-- Step 2: site and PC agent work locally with the test login. Google accepts the client ID.
-- Site is packaged for a friend's server (`docs/HOSTING.md`).
+- Live at https://anki-inbox.pacificfish.ca (Nathan's server). Google accepts the redirect URI; Matt's PC agent is connected to it.
+- `/about` explains the site and the iPhone and PC setup.
 
 ## Next
-1. Host the site, point `.env` at it, and approve a first real word through it.
-2. iPhone Shortcut: text, then screenshots.
-3. Start the agent at Windows login.
+1. Build the iPhone Shortcut on Matt's phone and take a first word from phone to Anki. Then screenshots.
+2. Start the agent at Windows login.
 
 ## Gotchas
 - `node:sqlite` prints an ExperimentalWarning on Node 22. Harmless.
@@ -16,6 +15,7 @@
 - Yomitan matches prefixes of the text too, so filter on `sources[].originalText`.
 
 ## Log (last ~10; older entries go to docs/archive/)
+- 2026-12-22: Site hosted. Added the guide page, logo and blue accent.
 - 2026-12-22: Moved to `NandMinc/anki-inbox`, public.
 - 2026-12-22: Added the review site, Google sign-in, device keys and the PC agent.
 - 2026-12-22: Fixed sentences and reading choice against real data; first real card added.

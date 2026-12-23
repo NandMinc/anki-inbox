@@ -17,6 +17,10 @@ const PAGES: Record<string, [file: string, type: string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/about': ['about.html', 'text/html; charset=utf-8'],
+  '/about.js': ['about.js', 'text/javascript; charset=utf-8'],
+  '/logo.svg': ['logo.svg', 'image/svg+xml'],
+  '/icon-180.png': ['icon-180.png', 'image/png'],
 };
 
 export function createApp(config: Config, store: Store): Hono<Env> {

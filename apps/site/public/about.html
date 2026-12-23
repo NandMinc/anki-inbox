@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Guide · Anki Inbox</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/about.js"></script>
+</head>
+<body>
+  <main id="about">
+    <header>
+      <img class="logo" src="/logo.svg" alt="" width="32" height="32">
+      <h1>Anki Inbox</h1>
+      <a class="button" href="/">Open inbox</a>
+    </header>
+
+    <p class="lead">Save Japanese words wherever you find them. Approve them here, and your PC turns them into the same Anki cards Yomitan makes.</p>
+
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><strong>Save</strong> a word from your phone, or type it in here.</li>
+      <li><strong>Approve</strong> it under Incoming, picking a reading if there are several.</li>
+      <li><strong>Study</strong> it. Your PC adds the card and syncs Anki.</li>
+    </ol>
+    <p class="note">Your PC can be off while you save and approve. Words wait here until it's back.</p>
+
+    <h2>Set up</h2>
+    <details>
+      <summary>iPhone</summary>
+      <ol>
+        <li>In the inbox, open <b>Devices</b> and create a <b>Phone</b> key. Copy it.</li>
+        <li>In Shortcuts, make a new shortcut. Turn on <b>Show in Share Sheet</b>, accept only <b>Text</b>, and set "If there's no input" to <b>Get Clipboard</b>.</li>
+        <li>Add <b>Get Contents of URL</b>:
+          <dl>
+            <dt>URL</dt><dd><code><span data-origin>(this site)</span>/api/captures</code></dd>
+            <dt>Method</dt><dd>POST</dd>
+            <dt>Header</dt><dd><code>Authorization</code> = <code>Bearer YOUR_KEY</code></dd>
+            <dt>JSON body</dt><dd><code>text</code> = Shortcut Input</dd>
+          </dl>
+        </li>
+        <li>Add <b>Get Dictionary Value</b> for <code>message</code>, then <b>Show Notification</b> with that value.</li>
+        <li>Optional: in Settings &gt; Accessibility &gt; Touch &gt; <b>Back Tap</b>, pick the shortcut. Copy a word, then double-tap the back of the phone.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Windows PC</summary>
+      <ol>
+        <li>You need Anki with <a href="https://ankiweb.net/shared/info/2055492159">AnkiConnect</a>, Yomitan with <a href="https://github.com/yomidevs/yomitan-api">its local API</a> and an Anki card format, and Node.js.</li>
+        <li>Download <a href="https://github.com/NandMinc/anki-inbox">the project</a> and run <code>npm install</code> in its folder.</li>
+        <li>In the inbox, open <b>Devices</b> and create a <b>PC</b> key.</li>
+        <li>Copy <code>.env.example</code> to <code>.env</code> and set these two lines, without a <code>#</code> in front:
+          <pre>SITE_URL=<span data-origin>(this site)</span>
+SITE_KEY=YOUR_KEY</pre>
+        </li>
+        <li>Check it with <code>npm run pc -- doctor</code>, then start it with <code>npm run pc -- agent</code>. Keep that window, Anki and your browser open.</li>
+      </ol>
+    </details>
+
+    <h2>Good to know</h2>
+    <ul class="bullets">
+      <li>Save just the word: 絵, not 絵が.</li>
+      <li>Sign-in is by invitation, and other users can't see your words.</li>
+      <li>Lost a device? Remove its key under <b>Devices</b>.</li>
+    </ul>
+  </main>
+</body>
+</html>
