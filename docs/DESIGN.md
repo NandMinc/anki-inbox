@@ -9,7 +9,7 @@ approves the day's words in one sitting, and the usual Yomitan-style cards appea
 sources ──Capture──> site: INCOMING ──approve──> OUTGOING ──PC agent──> Yomitan API ──> AnkiConnect ──> ADDED
 ```
 The PC agent polls the site, so nothing connects in to the PC. It does two jobs: sends the reading choices for new words,
-and turns approved words into cards. Words can be captured and approved while the PC is off; choices appear once it has looked.
+and turns approved words into cards. Words can be captured while the PC is off. Each needs one lookup, which brings its readings and card previews; after that it can be approved with the PC off.
 
 ## Adding a source
 A source only has to produce a `Capture` (`packages/core/src/capture.ts`) and post it to the site's intake.
@@ -35,6 +35,8 @@ plan on driving an existing hook engine (check its licence) with OCR as a fallba
 - 2026-12-22: Hide readings that are name-only (JMnedict), negative-score, or without frequency data when better ones exist; they can still be chosen explicitly. Why: 図書館 and 猫 should not need review.
 - 2026-12-22: TypeScript npm workspaces. Why: site and PC agent share `core`.
 - 2026-12-22: Notes get the tag `anki-inbox`. Why: easy to find or undo.
+
+- 2026-12-22: Lookups carry a plain-text preview of each reading's card, and approving needs a lookup. Why: Matt wants to see the card before it's queued; unlooked-up words only bounced back. Text, not the card's HTML, so no dictionary markup runs on the site.
 
 ## Open questions
 - JMdict on the site, if waiting for the PC's lookup turns out to be annoying?

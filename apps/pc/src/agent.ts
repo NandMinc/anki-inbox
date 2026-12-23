@@ -1,6 +1,6 @@
-import { resolveCandidates, type AgentResult, type CardFormat, type InboxItem } from '@anki-inbox/core';
+import type { AgentResult, CardFormat, InboxItem } from '@anki-inbox/core';
 import type { Anki } from './anki.ts';
-import { addCard, buildCard } from './pipeline.ts';
+import { addCard, buildCard, lookUp } from './pipeline.ts';
 import type { Site } from './site.ts';
 import type { Yomitan } from './yomitan.ts';
 
@@ -17,7 +17,7 @@ export async function runOnce({ site, yomitan, anki, loadFormat, log }: AgentDep
   const { lookup, approved } = await site.work();
 
   for (const { id, text } of lookup) {
-    const found = resolveCandidates(text, await yomitan.termEntries(text));
+    const found = await lookUp(yomitan, text);
     await site.saveLookup(id, text, found);
     log(`Looked up ${text}: ${found.kind}`);
   }
@@ -41,7 +41,7 @@ export async function runOnce({ site, yomitan, anki, loadFormat, log }: AgentDep
 async function makeCard(yomitan: Yomitan, anki: Anki, format: CardFormat, item: InboxItem): Promise<AgentResult> {
   const built = await buildCard(yomitan, format, item, item.choice ?? {});
   if (built.kind === 'not-found') return { kind: 'returned', problem: 'Not in your Yomitan dictionaries.', lookup: built };
-  if (built.kind === 'ambiguous') return { kind: 'returned', problem: 'Pick a reading.', lookup: built };
+  if (built.kind === 'ambiguous') return { kind: 'returned', problem: 'Pick a reading.', lookup: await lookUp(yomitan, item.text) };
   const result = await addCard(anki, built.card);
   if (result.kind === 'added') return result;
   return /duplicate/i.test(result.reason) ? { kind: 'duplicate' } : { kind: 'returned', problem: result.reason };

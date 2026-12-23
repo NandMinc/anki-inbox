@@ -100,6 +100,25 @@ describe('inbox', () => {
     expect(await (await a.send('/api/captures/approve-clear', 'POST', {})).json()).toEqual({ approved: 1 });
     expect(await a.list()).toHaveLength(3);
   });
+  it('refuses to approve a word that was not looked up yet', async () => {
+    const a = browser('a@example.com');
+    const { id } = store.capture(a.user.id, { text: '猫', source: { kind: 'test' } });
+    expect((await a.send(`/api/captures/${id}/approve`, 'POST', {})).status).toBe(409);
+    expect(await a.list()).toHaveLength(1);
+  });
+  it('keeps previews for review only, and refuses malformed ones', async () => {
+    const a = browser('a@example.com');
+    const agent = device(a.user.id, 'agent');
+    const { id } = store.capture(a.user.id, { text: '猫', source: { kind: 'test' } });
+    const save = (preview: unknown) => agent(`/api/agent/captures/${id}/lookup`, 'POST', { text: '猫', lookup: { kind: 'clear', candidate: { term: '猫', reading: 'ねこ', preview } } });
+    for (const bad of ['x', {}, { senses: [{}] }, { senses: Array(31).fill({ text: 'cat' }) }]) expect((await save(bad)).status).toBe(400);
+    expect((await save({ frequency: '1327', senses: [{ tags: ['noun'], text: 'cat' }] })).status).toBe(200);
+    expect(await a.list()).toMatchObject([{ lookup: { candidate: { preview: { frequency: '1327', senses: [{ tags: ['noun'], text: 'cat' }] } } } }]);
+    await a.send(`/api/captures/${id}/approve`, 'POST', {});
+    const [approved] = await a.list('approved');
+    expect(approved).toMatchObject({ lookup: null, choice: { reading: 'ねこ' } });
+    expect(approved?.choice?.preview).toBeUndefined();
+  });
   it('drops a lookup for text that was edited meanwhile', () => {
     const { user } = browser('a@example.com');
     const { id } = store.capture(user.id, { text: '描', source: { kind: 'test' } });

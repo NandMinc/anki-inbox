@@ -1,4 +1,5 @@
 import { shortGloss } from './gloss.ts';
+import type { CardPreview } from './preview.ts';
 
 /** A dictionary entry the captured text could mean, identified by spelling + reading. */
 export interface Candidate {
@@ -6,6 +7,8 @@ export interface Candidate {
   reading: string;
   /** Short meaning, for display only. */
   gloss?: string;
+  /** What its card will say, for display only. */
+  preview?: CardPreview;
 }
 
 /** The parts of Yomitan's `termEntries` response we rely on. */
