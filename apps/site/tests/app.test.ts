@@ -119,6 +119,25 @@ describe('inbox', () => {
     expect(approved).toMatchObject({ lookup: null, choice: { reading: 'ねこ' } });
     expect(approved?.choice?.preview).toBeUndefined();
   });
+  it('keeps one picture per word, for its owner only', async () => {
+    const [a, b] = [browser('a@example.com'), browser('b@example.com')];
+    const { id } = store.capture(a.user.id, { text: '猫', source: { kind: 'test' } });
+    const path = `/api/captures/${id}/image`;
+    const put = (user: ReturnType<typeof browser>, body: Uint8Array<ArrayBuffer>) => app.request(path, { method: 'PUT', headers: { cookie: `session=${store.signIn(`test:${user.user.email}`, user.user.email).session}`, origin: ORIGIN }, body });
+    const jpeg = (size: number) => { const data = new Uint8Array(size); data.set([0xff, 0xd8, 0xff]); return data; };
+    expect((await put(a, new TextEncoder().encode('<svg onload="alert(1)">'))).status).toBe(400);
+    expect((await put(a, jpeg(2 * 1024 * 1024 + 1))).status).toBe(413);
+    expect((await put(b, jpeg(9))).status).toBe(404);
+    expect((await put(a, jpeg(100_000))).status).toBe(200);
+    expect((await a.list())[0]?.image).toMatch(/^[0-9a-f]{16}$/);
+    const shown = await a.send(path);
+    expect([shown.headers.get('content-type'), (await shown.arrayBuffer()).byteLength]).toEqual(['image/jpeg', 100_000]);
+    for (const [path_, method] of [[path, 'GET'], [path, 'DELETE']] as const) expect((await b.send(path_, method)).status).toBe(404);
+    expect((await device(b.user.id, 'agent')(`/api/agent/captures/${id}/image`)).status).toBe(404);
+    expect((await device(a.user.id, 'capture')(path)).status).toBe(403);
+    expect((await a.send(path, 'DELETE')).status).toBe(200);
+    expect((await a.list())[0]?.image).toBeNull();
+  });
   it('drops a lookup for text that was edited meanwhile', () => {
     const { user } = browser('a@example.com');
     const { id } = store.capture(user.id, { text: '描', source: { kind: 'test' } });

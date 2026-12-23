@@ -7,6 +7,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { PREVIEW_LIMITS, type AgentResult, type AgentWork, type Candidate, type CardPreview, type InboxStatus, type Resolution } from '@anki-inbox/core';
 import type { Config } from './config.ts';
+import { IMAGE_BYTES, imageType } from './image.ts';
 import { finishLogin, startLogin } from './google.ts';
 import type { KeyScope, Store, User } from './store.ts';
 
@@ -53,7 +54,9 @@ export function createApp(config: Config, store: Store): Hono<Env> {
     return c.json({ error: 'Something went wrong.' }, 500);
   });
   app.use(secureHeaders({ contentSecurityPolicy: { defaultSrc: ["'self'"], frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'self'"] } }));
-  app.use(bodyLimit({ maxSize: 64 * 1024 }));
+  const onError = () => { throw new HTTPException(413, { message: 'That is too big.' }); };
+  const [small, picture] = [bodyLimit({ maxSize: 64 * 1024, onError }), bodyLimit({ maxSize: IMAGE_BYTES, onError })];
+  app.use((c, next) => (c.req.method === 'PUT' && /^\/api\/captures\/[^/]+\/image$/.test(c.req.path) ? picture : small)(c, next));
 
   for (const [path, [file, type]] of Object.entries(PAGES)) {
     app.get(path, async (c) => c.body(await readFile(new URL(`../public/${file}`, import.meta.url)), 200, { 'Content-Type': type, 'Cache-Control': 'no-cache' }));
@@ -145,6 +148,20 @@ export function createApp(config: Config, store: Store): Hono<Env> {
   app.post('/api/captures/:id/unapprove', allow('session'), (c) => done(c, store.unapprove(c.var.user.id, c.req.param('id'))));
   app.delete('/api/captures/:id', allow('session'), (c) => done(c, store.delete(c.var.user.id, c.req.param('id'))));
 
+  app.put('/api/captures/:id/image', allow('session'), async (c) => {
+    const data = new Uint8Array(await c.req.arrayBuffer());
+    const type = imageType(data);
+    if (!type) throw new HTTPException(400, { message: 'That is not a picture we can use.' });
+    return done(c, store.setImage(c.var.user.id, c.req.param('id'), type, data));
+  });
+  app.get('/api/captures/:id/image', allow('session'), (c) => {
+    const image = store.image(c.var.user.id, c.req.param('id'));
+    if (!image) throw new HTTPException(404, { message: 'No picture.' });
+    // The page asks with the picture's hash in the address, so a new picture is a new address.
+    return c.body(image.data, 200, { 'Content-Type': image.type, 'Cache-Control': 'private, max-age=86400' });
+  });
+  app.delete('/api/captures/:id/image', allow('session'), (c) => done(c, store.deleteImage(c.var.user.id, c.req.param('id'))));
+
   app.get('/api/keys', allow('session'), (c) => c.json(store.keys(c.var.user.id)));
   app.post('/api/keys', allow('session'), async (c) => {
     const body = await readBody(c);
@@ -157,6 +174,11 @@ export function createApp(config: Config, store: Store): Hono<Env> {
 
   app.get('/api/agent/work', allow('agent'), (c) =>
     c.json({ lookup: store.needingLookup(c.var.user.id), approved: store.list(c.var.user.id, 'approved') } satisfies AgentWork));
+  app.get('/api/agent/captures/:id/image', allow('agent'), (c) => {
+    const image = store.image(c.var.user.id, c.req.param('id'));
+    if (!image) throw new HTTPException(404, { message: 'No picture.' });
+    return c.json({ ankiFilename: `anki-inbox-${image.hash}.${image.type.slice('image/'.length)}`, content: image.data.toString('base64') });
+  });
   app.post('/api/agent/captures/:id/lookup', allow('agent'), async (c) => {
     const body = await readBody(c);
     return c.json({ saved: store.saveLookup(c.var.user.id, c.req.param('id'), text(body.text, 'text', 100), resolution(body.lookup)) });

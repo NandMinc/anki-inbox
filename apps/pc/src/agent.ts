@@ -2,7 +2,7 @@ import type { AgentResult, CardFormat, InboxItem } from '@anki-inbox/core';
 import type { Anki } from './anki.ts';
 import { addCard, buildCard, lookUp } from './pipeline.ts';
 import type { Site } from './site.ts';
-import type { Yomitan } from './yomitan.ts';
+import type { Media, Yomitan } from './yomitan.ts';
 
 export interface AgentDeps {
   site: Site;
@@ -28,7 +28,9 @@ export async function runOnce({ site, yomitan, anki, loadFormat, log }: AgentDep
   await anki.version();
   let added = 0;
   for (const item of approved) {
-    const result = await makeCard(yomitan, anki, format, item).catch(
+    // Outside the catch: a site hiccup should leave the word in Outgoing, not send it back.
+    const image = item.image ? await site.image(item.id) : undefined;
+    const result = await makeCard(yomitan, anki, format, item, image).catch(
       (error: Error): AgentResult => ({ kind: 'returned', problem: error.message.slice(0, 500) }),
     );
     await site.saveResult(item.id, result);
@@ -38,8 +40,8 @@ export async function runOnce({ site, yomitan, anki, loadFormat, log }: AgentDep
   if (added > 0) await anki.sync();
 }
 
-async function makeCard(yomitan: Yomitan, anki: Anki, format: CardFormat, item: InboxItem): Promise<AgentResult> {
-  const built = await buildCard(yomitan, format, item, item.choice ?? {});
+async function makeCard(yomitan: Yomitan, anki: Anki, format: CardFormat, item: InboxItem, image?: Media): Promise<AgentResult> {
+  const built = await buildCard(yomitan, format, item, item.choice ?? {}, image);
   if (built.kind === 'not-found') return { kind: 'returned', problem: 'Not in your Yomitan dictionaries.', lookup: built };
   if (built.kind === 'ambiguous') return { kind: 'returned', problem: 'Pick a reading.', lookup: await lookUp(yomitan, item.text) };
   const result = await addCard(anki, built.card);

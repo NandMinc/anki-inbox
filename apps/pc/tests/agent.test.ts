@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { TermEntry } from '@anki-inbox/core';
+import type { CardFormat, TermEntry } from '@anki-inbox/core';
 import { createApp } from '../../site/src/app.ts';
 import { loadConfig } from '../../site/src/config.ts';
 import { Store } from '../../site/src/store.ts';
@@ -12,7 +12,7 @@ const READINGS: Record<string, string[]> = { 猫: ['ねこ'], 辛い: ['つら�
 const format = { name: 'F', type: 'term', deck: 'D', model: 'M', fields: { Word: { value: '{expression}' }, Reading: { value: '{reading}' } } };
 
 /** The real site and agent, with only Yomitan and Anki faked. */
-function setup(known = READINGS) {
+function setup(known = READINGS, cardFormat: CardFormat = format) {
   const store = new Store(':memory:');
   const app = createApp(loadConfig({ ALLOWED_EMAILS: 'a@example.com' }), store);
   const { user } = store.signIn('test', 'a@example.com');
@@ -35,7 +35,7 @@ function setup(known = READINGS) {
   };
   const site = siteClient('http://localhost:4680', store.createKey(user.id, 'PC', 'agent'), (async (url: string, init: RequestInit) => app.request(url, init)) as typeof fetch);
   const capture = (text: string) => store.capture(user.id, { text, source: { kind: 'test' } }).id;
-  return { store, user, anki, capture, run: () => runOnce({ site, yomitan, anki, loadFormat: async () => format, log: () => {} }) };
+  return { store, user, anki, capture, run: () => runOnce({ site, yomitan, anki, loadFormat: async () => cardFormat, log: () => {} }) };
 }
 
 it('takes a word from capture to card with the chosen reading, and never adds unapproved words', async () => {
@@ -82,4 +82,29 @@ it('keeps words in Outgoing while Anki is closed, and marks duplicates as done',
   anki.whyNotAddable.mockResolvedValue('cannot create note because it is a duplicate');
   await run();
   expect(store.item(user.id, id)).toMatchObject({ status: 'added', problem: 'Already in Anki' });
+});
+
+it('puts the picture on the card, then lets the site forget it', async () => {
+  const { store, user, anki, capture, run } = setup(READINGS, { ...format, fields: { ...format.fields, Image: { value: '{clipboard-image}' } } });
+  const id = capture('猫');
+  store.setImage(user.id, id, 'image/jpeg', Buffer.from('picture'));
+  const file = `anki-inbox-${store.item(user.id, id)?.image}.jpeg`;
+  await run();
+  store.approve(user.id, id);
+  await run();
+  expect(anki.storeMedia).toHaveBeenCalledWith(file, Buffer.from('picture').toString('base64'));
+  expect(anki.addNote).toHaveBeenCalledWith(expect.objectContaining({ fields: expect.objectContaining({ Image: `<img src="${file}">` }) }));
+  expect(store.item(user.id, id)).toMatchObject({ status: 'added', image: null });
+});
+
+it('says so when the card format has no place for the picture', async () => {
+  const { store, user, anki, capture, run } = setup();
+  const id = capture('猫');
+  store.setImage(user.id, id, 'image/jpeg', Buffer.from('picture'));
+  await run();
+  store.approve(user.id, id);
+  await run();
+  expect(store.item(user.id, id)).toMatchObject({ status: 'incoming', problem: expect.stringContaining('{clipboard-image}') });
+  expect(store.item(user.id, id)?.image).not.toBeNull();
+  expect(anki.addNote).not.toHaveBeenCalled();
 });

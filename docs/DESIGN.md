@@ -37,6 +37,7 @@ plan on driving an existing hook engine (check its licence) with OCR as a fallba
 - 2026-12-22: Notes get the tag `anki-inbox`. Why: easy to find or undo.
 
 - 2026-12-22: Lookups carry a plain-text preview of each reading's card, and approving needs a lookup. Why: Matt wants to see the card before it's queued; unlooked-up words only bounced back. Text, not the card's HTML, so no dictionary markup runs on the site.
+- 2026-12-23: One picture per word, filling `{clipboard-image}` and `{screenshot}`. The page shrinks it to a 1280 px JPEG, which also drops location data. The site deletes it once the card is in Anki. Why: small database, nothing kept that Anki already has.
 
 ## Open questions
 - JMdict on the site, if waiting for the PC's lookup turns out to be annoying?

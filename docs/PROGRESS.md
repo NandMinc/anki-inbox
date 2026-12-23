@@ -2,6 +2,7 @@
 
 ## Now
 - Live at https://anki-inbox.pacificfish.ca (Nathan's server). Google accepts the redirect URI; Matt's PC agent is connected to it.
+- The server picks up merged images by itself within minutes. After agent changes, restart the agent on Matt's PC.
 - `/about` explains the site and the iPhone and PC setup.
 
 ## Next
@@ -15,6 +16,7 @@
 - Yomitan matches prefixes of the text too, so filter on `sources[].originalText`.
 
 ## Log (last ~10; older entries go to docs/archive/)
+- 2026-12-23: Pictures can be added to a word on the site and end up on its card.
 - 2026-12-22: Incoming shows each reading's card preview; tapping a reading no longer approves it.
 - 2026-12-22: Site hosted. Added the guide page, logo and blue accent.
 - 2026-12-22: Moved to `NandMinc/anki-inbox`, public.
