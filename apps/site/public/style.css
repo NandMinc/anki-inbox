@@ -1,18 +1,28 @@
 :root {
   --bg: light-dark(#f7f6f3, #17181b); --card: light-dark(#fff, #212328); --text: light-dark(#1d1e21, #ececee);
-  --muted: light-dark(#62646b, #a3a6ae); --line: light-dark(#dddbd5, #363941); --accent: light-dark(#1f6b52, #6cc7a4);
-  --on-accent: light-dark(#fff, #10231c); --warn: light-dark(#9a3b12, #f0a27c);
+  --muted: light-dark(#62646b, #a3a6ae); --line: light-dark(#dddbd5, #363941); --accent: light-dark(#1a6fc4, #6cb6f5);
+  --on-accent: light-dark(#fff, #0b1d2e); --warn: light-dark(#9a3b12, #f0a27c);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Hiragino Sans", "Yu Gothic UI", sans-serif; }
-#app, #login { max-width: 44rem; margin: 0 auto; padding: 1rem; }
+#app, #login, #about { max-width: 44rem; margin: 0 auto; padding: 1rem; }
 #login { padding-top: 20vh; }
 h1 { font-size: 1.25rem; margin: 0; }
 h2 { font-size: 1.1rem; margin: 0; }
 p { margin: .5rem 0; }
 header { display: flex; gap: .5rem; align-items: center; margin-bottom: 1rem; }
-header h1 { flex: 1; }
+header h1 { flex: 1; white-space: nowrap; }
+.logo { display: block; flex: none; }
+#login .logo { margin-bottom: 1rem; }
+a { color: var(--accent); }
+a.button { color: inherit; }
+a.primary { color: var(--on-accent); }
+@media (max-width: 30rem) {
+  header { gap: .3rem; }
+  header h1 { font-size: 1.05rem; }
+  header button, header .button { font-size: .875rem; padding-inline: .5rem; white-space: nowrap; }
+}
 button, .button, input, select { font: inherit; color: inherit; min-height: 2.75rem; padding: .4rem .9rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); }
 button, .button { cursor: pointer; }
 .button { display: inline-flex; align-items: center; text-decoration: none; }
@@ -45,3 +55,21 @@ dialog::backdrop { background: #0008; }
 #secret code { display: block; overflow-wrap: anywhere; background: var(--card); padding: .6rem; border-radius: .5rem; margin-bottom: .5rem; }
 #secret { margin-bottom: 1rem; }
 #toast { position: fixed; inset: auto 1rem 1rem; margin: 0 auto; width: fit-content; max-width: calc(100% - 2rem); background: var(--text); color: var(--bg); padding: .6rem 1rem; border-radius: .5rem; }
+
+/* Guide page */
+#about { padding-bottom: 3rem; }
+#about h2 { margin: 2rem 0 .6rem; }
+.lead { font-size: 1.15rem; }
+.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.steps li { counter-increment: step; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: .75rem 1rem .75rem 3.25rem; }
+.steps li::before { content: counter(step); position: absolute; left: 1rem; top: .75rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .875rem; font-weight: 600; line-height: 1.5rem; text-align: center; }
+details { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; margin-bottom: .5rem; padding: 0 1rem; }
+summary { cursor: pointer; font-weight: 600; padding: .75rem 0; }
+details ol { margin: 0; padding: 0 0 1rem 1.25rem; }
+details li { margin-bottom: .6rem; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .75rem; margin: .5rem 0; }
+dt { color: var(--muted); }
+dd { margin: 0; min-width: 0; }
+#about code, pre { font-size: .875rem; background: var(--bg); border-radius: .3rem; padding: .1rem .3rem; overflow-wrap: anywhere; }
+pre { padding: .6rem .75rem; margin: .5rem 0; white-space: pre-wrap; }
+.bullets { list-style: disc; padding-left: 1.25rem; }

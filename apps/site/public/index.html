@@ -5,22 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Anki Inbox</title>
+  <meta name="apple-mobile-web-app-title" content="Anki Inbox">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <main id="login" hidden>
+    <img class="logo" src="/logo.svg" alt="" width="64" height="64">
     <h1>Anki Inbox</h1>
     <p>Save words anywhere, approve them here, find them in Anki.</p>
     <p id="login-error" class="problem" hidden></p>
     <a id="google" class="button primary" href="/auth/google" hidden>Sign in with Google</a>
     <a id="dev" class="button" href="/auth/dev" hidden>Continue as local test user</a>
     <p id="no-login" hidden>Sign-in isn't set up yet. See <code>.env.example</code>.</p>
+    <p><a href="/about">What is this?</a></p>
   </main>
 
   <div id="app" hidden>
     <header>
+      <img class="logo" src="/logo.svg" alt="" width="32" height="32">
       <h1>Anki Inbox</h1>
+      <a class="button" href="/about">Guide</a>
       <button id="open-devices" type="button">Devices</button>
       <button id="logout" type="button">Sign out</button>
     </header>

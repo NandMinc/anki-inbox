@@ -63,6 +63,17 @@ describe('access', () => {
   });
 });
 
+it('serves the pages, and everything they link to, without a sign-in', async () => {
+  for (const page of ['/', '/about']) {
+    const response = await app.request(page);
+    expect(response.headers.get('content-type')).toContain('text/html');
+    const assets = [...(await response.text()).matchAll(/(?:src|href)="(\/[^"]*\.\w+)"/g)].map((match) => match[1]!);
+    expect(assets).toContain('/logo.svg');
+    for (const asset of assets) expect((await app.request(asset)).status, asset).toBe(200);
+  }
+  expect((await app.request('/icon-180.png')).headers.get('content-type')).toBe('image/png');
+});
+
 describe('inbox', () => {
   it('rejects bad input and treats a repeated word as the same one', async () => {
     const a = browser('a@example.com');
