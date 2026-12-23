@@ -1,6 +1,6 @@
 import {
-  contextMarkers, exampleSentence, markersIn, renderFields, resolveCandidates,
-  type Candidate, type Capture, type CardFormat,
+  cardPreview, contextMarkers, exampleSentence, markersIn, renderFields, resolveCandidates,
+  type Candidate, type Capture, type CardFormat, type Resolution,
 } from '@anki-inbox/core';
 import type { Anki, Note } from './anki.ts';
 import type { Media, Yomitan } from './yomitan.ts';
@@ -24,6 +24,32 @@ export function pickFormat(formats: CardFormat[], name?: string): CardFormat {
   return format;
 }
 
+const sameWord = (a: { term: string; reading: string }, b: Candidate) => a.term === b.term && (a.reading || a.term) === b.reading;
+
+/** Leaves room for the rest of the request under the site's 64 KB limit. */
+const PREVIEW_BYTES = 48 * 1024;
+
+/** Finds the readings a word could have, each with a preview of its card. Fetches no audio and never touches Anki. */
+export async function lookUp(yomitan: Yomitan, text: string): Promise<Resolution> {
+  const entries = await yomitan.termEntries(text);
+  const found = resolveCandidates(text, entries);
+  if (found.kind === 'not-found') return found;
+
+  const { fields } = await yomitan.ankiFields(text, ['expression', 'reading', 'glossary', 'frequency-harmonic-rank'], { includeMedia: false });
+  let room = PREVIEW_BYTES;
+  const withPreview = (candidate: Candidate): Candidate => {
+    const entry = entries.find((e) => e.headwords.some((h) => sameWord(h, candidate)));
+    const values = fields.find((f) => sameWord({ term: f.expression ?? '', reading: f.reading ?? '' }, candidate));
+    if (!entry || !values) return candidate;
+    const preview = cardPreview(entry.definitions, values['frequency-harmonic-rank'], exampleSentence(values.glossary ?? ''));
+    room -= Buffer.byteLength(JSON.stringify(preview));
+    return room < 0 ? candidate : { ...candidate, preview };
+  };
+  return found.kind === 'clear'
+    ? { kind: 'clear', candidate: withPreview(found.candidate) }
+    : { kind: 'ambiguous', candidates: found.candidates.map(withPreview) };
+}
+
 /** Builds the card Yomitan would have made. `choice` narrows an ambiguous word to one reading. */
 export async function buildCard(
   yomitan: Yomitan, format: CardFormat, capture: Capture, choice: Partial<Candidate> = {},
@@ -35,7 +61,7 @@ export async function buildCard(
   // First pass finds the entry's position cheaply; the second fetches audio up to that entry only.
   const identity = await yomitan.ankiFields(capture.text, ['expression', 'reading'], { includeMedia: false });
   const index = identity.fields.findIndex(
-    (f) => f.expression === candidate.term && (f.reading || f.expression) === candidate.reading,
+    (f) => sameWord({ term: f.expression ?? '', reading: f.reading ?? '' }, candidate),
   );
   if (index < 0) {
     throw new Error(`Yomitan found ${candidate.term} (${candidate.reading}) but returned no card for it. Is result grouping set to "Group term-reading pairs"?`);

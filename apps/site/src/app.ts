@@ -5,7 +5,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
-import type { AgentResult, AgentWork, Candidate, InboxStatus, Resolution } from '@anki-inbox/core';
+import { PREVIEW_LIMITS, type AgentResult, type AgentWork, type Candidate, type CardPreview, type InboxStatus, type Resolution } from '@anki-inbox/core';
 import type { Config } from './config.ts';
 import { finishLogin, startLogin } from './google.ts';
 import type { KeyScope, Store, User } from './store.ts';
@@ -138,6 +138,7 @@ export function createApp(config: Config, store: Store): Hono<Env> {
     const { choice } = await readBody(c);
     const result = store.approve(c.var.user.id, c.req.param('id'), isObject(choice) ? (choice as unknown as Candidate) : undefined);
     if (result === 'needs-choice') throw new HTTPException(409, { message: 'Pick a reading first.' });
+    if (result === 'not-looked-up') throw new HTTPException(409, { message: 'Your PC has to look this up first.' });
     if (result === 'not-in-dictionary') throw new HTTPException(409, { message: 'Not in your dictionaries. Edit the word first.' });
     return done(c, result === 'ok');
   });
@@ -194,10 +195,30 @@ function text(value: unknown, name: string, max: number): string {
   return result;
 }
 
+function preview(value: unknown): CardPreview | undefined {
+  if (value === undefined) return undefined;
+  const list = (items: unknown, max: number): unknown[] => {
+    if (!Array.isArray(items) || items.length > max) throw new HTTPException(400, { message: 'Bad preview.' });
+    return items;
+  };
+  if (!isObject(value)) throw new HTTPException(400, { message: 'Bad preview.' });
+  return {
+    example: optionalText(value.example, 'example', PREVIEW_LIMITS.example),
+    frequency: optionalText(value.frequency, 'frequency', PREVIEW_LIMITS.frequency),
+    senses: list(value.senses, PREVIEW_LIMITS.senses).map((sense) => {
+      if (!isObject(sense)) throw new HTTPException(400, { message: 'Bad preview.' });
+      return {
+        tags: sense.tags === undefined ? undefined : list(sense.tags, PREVIEW_LIMITS.tags).map((tag) => text(tag, 'tag', PREVIEW_LIMITS.tag)),
+        text: text(sense.text, 'sense', PREVIEW_LIMITS.text),
+      };
+    }),
+  };
+}
+
 function resolution(value: unknown): Resolution {
   const candidate = (c: unknown): Candidate => {
     if (!isObject(c)) throw new HTTPException(400, { message: 'Bad candidate.' });
-    return { term: text(c.term, 'term', 200), reading: text(c.reading, 'reading', 200), gloss: optionalText(c.gloss, 'gloss', 200) };
+    return { term: text(c.term, 'term', 200), reading: text(c.reading, 'reading', 200), gloss: optionalText(c.gloss, 'gloss', 200), preview: preview(c.preview) };
   };
   if (isObject(value)) {
     if (value.kind === 'not-found') return { kind: 'not-found' };

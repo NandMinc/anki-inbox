@@ -15,6 +15,7 @@
 - Yomitan matches prefixes of the text too, so filter on `sources[].originalText`.
 
 ## Log (last ~10; older entries go to docs/archive/)
+- 2026-12-22: Incoming shows each reading's card preview; tapping a reading no longer approves it.
 - 2026-12-22: Site hosted. Added the guide page, logo and blue accent.
 - 2026-12-22: Moved to `NandMinc/anki-inbox`, public.
 - 2026-12-22: Added the review site, Google sign-in, device keys and the PC agent.

@@ -42,9 +42,13 @@ ul { list-style: none; margin: 0; padding: 0; }
 .reading { font-size: 1rem; margin-left: .5rem; }
 .sentence { color: var(--text); overflow-wrap: anywhere; }
 .problem { color: var(--warn); }
-.choices { display: grid; gap: .4rem; margin: .6rem 0; }
-.choices button { text-align: left; }
-.choices .gloss { display: block; font-size: .9rem; }
+.choices { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+.choices [aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.preview { background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; padding: .6rem .9rem; margin: .6rem 0; }
+.preview-head { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: .8rem; }
+.preview ol { margin: .4rem 0; padding-left: 1.4rem; overflow-wrap: anywhere; }
+.preview .tags { display: block; color: var(--muted); font-size: .8rem; }
+.preview summary { cursor: pointer; color: var(--accent); padding: .4rem 0; }
 .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
 #empty { text-align: center; color: var(--muted); padding: 3rem 1rem; }
 dialog { width: min(34rem, calc(100vw - 2rem)); border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); color: var(--text); }
@@ -63,10 +67,10 @@ dialog::backdrop { background: #0008; }
 .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .steps li { counter-increment: step; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: .75rem 1rem .75rem 3.25rem; }
 .steps li::before { content: counter(step); position: absolute; left: 1rem; top: .75rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .875rem; font-weight: 600; line-height: 1.5rem; text-align: center; }
-details { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; margin-bottom: .5rem; padding: 0 1rem; }
-summary { cursor: pointer; font-weight: 600; padding: .75rem 0; }
-details ol { margin: 0; padding: 0 0 1rem 1.25rem; }
-details li { margin-bottom: .6rem; }
+#about details { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; margin-bottom: .5rem; padding: 0 1rem; }
+#about summary { cursor: pointer; font-weight: 600; padding: .75rem 0; }
+#about details ol { margin: 0; padding: 0 0 1rem 1.25rem; }
+#about details li { margin-bottom: .6rem; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .75rem; margin: .5rem 0; }
 dt { color: var(--muted); }
 dd { margin: 0; min-width: 0; }

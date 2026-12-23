@@ -6,6 +6,8 @@ const EMPTY = {
 };
 let status = 'incoming';
 let editing = null;
+/** Reading being previewed, by capture id. */
+const picks = new Map();
 let lastShown = '';
 
 async function api(path, method = 'GET', body) {
@@ -38,34 +40,57 @@ const act = (action) => async (event) => {
 };
 const button = (label, action, className = '') => el('button', { type: 'button', textContent: label, className, onclick: act(action) });
 
+const sameWord = (a, b) => a.term === b.term && a.reading === b.reading;
+
 function card(item) {
   const path = `/api/captures/${item.id}`;
   if (editing === item.id) return editCard(item, path);
   const { lookup } = item;
-  const shown = item.choice ?? (lookup?.kind === 'clear' ? lookup.candidate : null);
-  const choosing = item.status === 'incoming' && lookup?.kind === 'ambiguous';
-  const approve = (choice) => () => api(`${path}/approve`, 'POST', { choice });
-  const note = item.status !== 'incoming' || lookup?.kind === 'clear' ? null
-    : !lookup ? 'Waiting for your PC to look this up.' : choosing ? 'Which one?' : 'Not in your dictionaries. Edit the word or delete it.';
+  const incoming = item.status === 'incoming';
+  const candidates = incoming && lookup?.kind === 'ambiguous' ? lookup.candidates : [];
+  const picked = candidates.find((c) => picks.has(item.id) && sameWord(c, picks.get(item.id)));
+  const shown = item.choice ?? (lookup?.kind === 'clear' ? lookup.candidate : picked);
+  const note = !incoming || shown ? null
+    : !lookup ? 'Waiting for your PC to look this up.' : candidates.length ? 'Pick a reading to see its card.' : 'Not in your dictionaries. Edit the word or delete it.';
+  const send = () => api(`${path}/approve`, 'POST', { choice: shown && { term: shown.term, reading: shown.reading } });
   return el('li', {},
     el('div', {},
       el('span', { className: 'word', lang: 'ja', textContent: shown?.term ?? item.text }),
       shown && shown.reading !== shown.term && el('span', { className: 'reading', lang: 'ja', textContent: shown.reading })),
-    shown?.gloss && el('div', { className: 'gloss', textContent: shown.gloss }),
     item.sentence && el('p', { className: 'sentence', lang: 'ja', textContent: item.sentence }),
-    item.problem && !(choosing && item.problem === 'Pick a reading.') && el('p', { className: 'problem', textContent: item.problem }),
+    item.problem && !(candidates.length && item.problem === 'Pick a reading.') && el('p', { className: 'problem', textContent: item.problem }),
+    candidates.length > 0 && readings(item, candidates, picked),
     note && el('p', { className: 'note', textContent: note }),
-    choosing && el('div', { className: 'choices' }, ...lookup.candidates.map((candidate) => {
-      const choice = button('', approve(candidate));
-      choice.append(el('strong', { lang: 'ja', textContent: candidate.term === candidate.reading ? candidate.term : `${candidate.term}（${candidate.reading}）` }));
-      if (candidate.gloss) choice.append(el('span', { className: 'gloss', textContent: candidate.gloss }));
-      return choice;
-    })),
+    incoming && shown?.preview ? previewBox(shown.preview, !item.sentence)
+      : shown?.gloss && el('div', { className: 'gloss', textContent: shown.gloss }),
     el('div', { className: 'actions' },
-      item.status === 'incoming' && !choosing && lookup?.kind !== 'not-found' && button('Approve', approve(), 'primary'),
-      item.status === 'incoming' && button('Edit', () => { editing = item.id; }),
+      incoming && shown && button('Send to Outgoing', send, 'primary'),
+      incoming && button('Edit', () => { editing = item.id; }),
       item.status === 'approved' && button('Move back', () => api(`${path}/unapprove`, 'POST', {})),
       button(item.status === 'added' ? 'Remove from list' : 'Delete', () => api(path, 'DELETE'))));
+}
+
+/** Tapping a reading only shows its card. Sending it is a separate button. */
+function readings(item, candidates, picked) {
+  const spellings = new Set(candidates.map((c) => c.term)).size;
+  return el('div', { className: 'choices', role: 'group', ariaLabel: 'Readings' }, ...candidates.map((c) => {
+    const label = spellings === 1 || c.term === c.reading ? c.reading : `${c.term}（${c.reading}）`;
+    const choice = button(label, () => { picks.set(item.id, c); });
+    choice.lang = 'ja';
+    choice.setAttribute('aria-pressed', String(c === picked));
+    return choice;
+  }));
+}
+
+const SHORT = 5;
+function previewBox({ senses, frequency, example }, useExample) {
+  const row = ({ tags, text }) => el('li', {}, tags && el('span', { className: 'tags', textContent: tags.join(', ') }), text);
+  const more = senses.slice(SHORT);
+  return el('section', { className: 'preview', ariaLabel: 'Card preview' },
+    el('div', { className: 'preview-head' }, el('span', { textContent: 'Card preview' }), frequency && el('span', { textContent: `Frequency ${frequency}` })),
+    useExample && example && el('p', { className: 'sentence' }, el('span', { lang: 'ja', textContent: example }), el('span', { className: 'note', textContent: ' (dictionary example)' })),
+    el('ol', {}, ...senses.slice(0, SHORT).map(row)),
+    more.length > 0 && el('details', {}, el('summary', { textContent: `${more.length} more` }), el('ol', { start: SHORT + 1 }, ...more.map(row))));
 }
 
 function editCard(item, path) {
@@ -80,7 +105,7 @@ async function refresh() {
   const statuses = ['incoming', 'approved', 'added'];
   const lists = await Promise.all(statuses.map((s) => api(`/api/captures?status=${s}`)));
   // Redrawing only on change keeps focus and scroll position during background refreshes.
-  const next = JSON.stringify([status, editing, lists]);
+  const next = JSON.stringify([status, editing, [...picks], lists]);
   if (next === lastShown) return;
   lastShown = next;
   statuses.forEach((s, i) => {

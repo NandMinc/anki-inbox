@@ -6,7 +6,7 @@ export interface User { id: string; email: string }
 /** `capture` keys can only add words; `agent` keys can also read and complete them. */
 export type KeyScope = 'capture' | 'agent';
 export interface DeviceKey { id: string; name: string; scope: KeyScope; createdAt: number; lastUsedAt: number | null }
-export type ApproveResult = 'ok' | 'missing' | 'needs-choice' | 'not-in-dictionary';
+export type ApproveResult = 'ok' | 'missing' | 'needs-choice' | 'not-in-dictionary' | 'not-looked-up';
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const token = () => randomBytes(32).toString('base64url');
@@ -101,8 +101,10 @@ export class Store {
     return row ? toItem(row) : null;
   }
 
+  /** Lookups are only for reviewing, so the other lists leave them out: with previews they get big. */
   list(userId: string, status: InboxStatus): InboxItem[] {
-    return this.all('SELECT * FROM captures WHERE user_id = ? AND status = ? ORDER BY updated_at DESC, rowid DESC LIMIT 300', userId, status).map(toItem);
+    const items = this.all('SELECT * FROM captures WHERE user_id = ? AND status = ? ORDER BY updated_at DESC, rowid DESC LIMIT 300', userId, status).map(toItem);
+    return status === 'incoming' ? items : items.map((item) => ({ ...item, lookup: null }));
   }
 
   needingLookup(userId: string): InboxItem[] {
@@ -120,14 +122,16 @@ export class Store {
   approve(userId: string, id: string, choice?: Candidate): ApproveResult {
     const item = this.item(userId, id);
     if (item?.status !== 'incoming') return 'missing';
+    if (!item.lookup) return 'not-looked-up';
     let picked: Candidate | undefined;
-    if (item.lookup?.kind === 'not-found') return 'not-in-dictionary';
-    if (item.lookup?.kind === 'clear') picked = item.lookup.candidate;
-    if (item.lookup?.kind === 'ambiguous') {
+    if (item.lookup.kind === 'not-found') return 'not-in-dictionary';
+    if (item.lookup.kind === 'clear') picked = item.lookup.candidate;
+    if (item.lookup.kind === 'ambiguous') {
       picked = item.lookup.candidates.find((c) => c.term === choice?.term && c.reading === choice.reading);
       if (!picked) return 'needs-choice';
     }
-    this.run("UPDATE captures SET status = 'approved', choice = ?, problem = NULL, updated_at = ? WHERE id = ?", picked ? JSON.stringify(picked) : null, Date.now(), id);
+    const saved = picked && { ...picked, preview: undefined };
+    this.run("UPDATE captures SET status = 'approved', choice = ?, problem = NULL, updated_at = ? WHERE id = ?", saved ? JSON.stringify(saved) : null, Date.now(), id);
     return 'ok';
   }
 

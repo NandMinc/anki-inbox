@@ -12,7 +12,7 @@ const READINGS: Record<string, string[]> = { 猫: ['ねこ'], 辛い: ['つら�
 const format = { name: 'F', type: 'term', deck: 'D', model: 'M', fields: { Word: { value: '{expression}' }, Reading: { value: '{reading}' } } };
 
 /** The real site and agent, with only Yomitan and Anki faked. */
-function setup() {
+function setup(known = READINGS) {
   const store = new Store(':memory:');
   const app = createApp(loadConfig({ ALLOWED_EMAILS: 'a@example.com' }), store);
   const { user } = store.signIn('test', 'a@example.com');
@@ -20,11 +20,11 @@ function setup() {
     version: async () => 'test',
     cardFormats: async () => [format],
     tokenize: async () => [],
-    termEntries: async (term) => (READINGS[term] ?? []).map((reading): TermEntry => ({
+    termEntries: async (term) => (known[term] ?? []).map((reading): TermEntry => ({
       score: 0, definitions: [{ dictionary: 'Jitendex', entries: ['meaning'] }], frequencies: [{ headwordIndex: 0 }],
       headwords: [{ term, reading, sources: [{ originalText: term, isPrimary: true }] }],
     })),
-    ankiFields: async (text) => ({ fields: (READINGS[text] ?? []).map((reading) => ({ expression: text, reading })), dictionaryMedia: [], audioMedia: [] }),
+    ankiFields: async (text) => ({ fields: (known[text] ?? []).map((reading) => ({ expression: text, reading, 'frequency-harmonic-rank': '12', glossary: `<div data-sc-content="example-sentence-a">${reading}例</div>` })), dictionaryMedia: [], audioMedia: [] }),
   };
   const anki = {
     version: vi.fn<Anki['version']>(async () => 6),
@@ -43,7 +43,10 @@ it('takes a word from capture to card with the chosen reading, and never adds un
   const id = capture('辛い');
   capture('猫');
   await run();
-  expect(store.item(user.id, id)?.lookup).toMatchObject({ kind: 'ambiguous', candidates: [{ gloss: 'meaning' }, {}] });
+  expect(store.item(user.id, id)?.lookup).toMatchObject({ kind: 'ambiguous', candidates: [
+    { reading: 'つらい', gloss: 'meaning', preview: { frequency: '12', example: 'つらい例', senses: [{ text: 'meaning' }] } },
+    { reading: 'からい', preview: { example: 'からい例' } },
+  ] });
   expect(anki.addNote).not.toHaveBeenCalled();
 
   store.approve(user.id, id, { term: '辛い', reading: 'からい' });
@@ -55,18 +58,22 @@ it('takes a word from capture to card with the chosen reading, and never adds un
   expect(store.list(user.id, 'added')).toHaveLength(1);
 });
 
-it('sends a word approved before its lookup back if it turns out ambiguous', async () => {
-  const { store, user, anki, capture, run } = setup();
+it('sends a word back, with new previews, if its reading is gone from the dictionaries', async () => {
+  const known = { 辛い: ['つらい', 'からい'] };
+  const { store, user, anki, capture, run } = setup(known);
   const id = capture('辛い');
-  store.approve(user.id, id);
   await run();
-  expect(store.item(user.id, id)).toMatchObject({ status: 'incoming', lookup: { kind: 'ambiguous' } });
+  store.approve(user.id, id, { term: '辛い', reading: 'からい' });
+  known.辛い = ['つらい', 'づらい'];
+  await run();
+  expect(store.item(user.id, id)).toMatchObject({ status: 'incoming', lookup: { kind: 'ambiguous', candidates: [{ preview: {} }, { reading: 'づらい', preview: {} }] } });
   expect(anki.addNote).not.toHaveBeenCalled();
 });
 
 it('keeps words in Outgoing while Anki is closed, and marks duplicates as done', async () => {
   const { store, user, anki, capture, run } = setup();
   const id = capture('猫');
+  await run();
   store.approve(user.id, id);
   anki.version.mockRejectedValueOnce(new Error('closed'));
   await expect(run()).rejects.toThrow('closed');
