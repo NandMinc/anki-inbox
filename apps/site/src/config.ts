@@ -3,6 +3,8 @@ export interface Config {
   port: number;
   publicUrl: string;
   database: string;
+  /** Made by scripts/build-dictionary.ts. Without it, words wait for the PC to look them up. */
+  dictionary: string;
   google: { clientId: string; clientSecret: string } | null;
   /** Lower-case emails that may use the site. */
   allowedEmails: Set<string>;
@@ -29,6 +31,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   }
   return {
     host, port, publicUrl, devUser, allowedEmails,
+    dictionary: env.DICTIONARY || 'dictionary.db',
     database: env.DATABASE || 'anki-inbox.db',
     google: clientId && clientSecret ? { clientId, clientSecret } : null,
   };

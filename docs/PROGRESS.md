@@ -3,10 +3,11 @@
 ## Now
 - Live at https://anki-inbox.pacificfish.ca (Nathan's server). Google accepts the redirect URI; Matt's PC agent is connected to it.
 - The server picks up merged images by itself within minutes. After agent changes, restart the agent on Matt's PC.
+- The iPhone Shortcut works. New words are looked up on the site, so they can be reviewed with the PC off.
 - `/about` explains the site and the iPhone and PC setup.
 
 ## Next
-1. Build the iPhone Shortcut on Matt's phone and take a first word from phone to Anki. Then screenshots.
+1. Screenshots from the iPhone.
 2. Start the agent at Windows login.
 
 ## Gotchas
@@ -16,6 +17,7 @@
 - Yomitan matches prefixes of the text too, so filter on `sources[].originalText`.
 
 ## Log (last ~10; older entries go to docs/archive/)
+- 2026-12-24: The site looks words up itself (JMdict).
 - 2026-12-23: Pictures can be added to a word on the site and end up on its card.
 - 2026-12-22: Incoming shows each reading's card preview; tapping a reading no longer approves it.
 - 2026-12-22: Site hosted. Added the guide page, logo and blue accent.

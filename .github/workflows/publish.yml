@@ -37,6 +37,10 @@ jobs:
             echo "Started without Google sign-in configured"; exit 1
           fi
           grep -q "GOOGLE_CLIENT_ID" refused.log
+          docker run --rm $lockdown anki-inbox:test node --disable-warning=ExperimentalWarning --input-type=module -e '
+            import { openDictionary } from "/app/apps/site/src/dictionary.ts";
+            const found = openDictionary(process.env.DICTIONARY)?.lookUp("食べた");
+            if (found?.candidate?.reading !== "たべる") throw new Error(`The dictionary does not work: ${JSON.stringify(found)}`);'
           for attempt in 1 2; do
             docker run -d --name site $lockdown -v inbox-data:/data -p 4680:4680 \
               -e PUBLIC_URL=https://inbox.example -e GOOGLE_CLIENT_ID=ci -e GOOGLE_CLIENT_SECRET=ci -e ALLOWED_EMAILS=ci@example.com anki-inbox:test

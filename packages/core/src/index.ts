@@ -5,3 +5,5 @@ export * from './sentence.ts';
 export * from './gloss.ts';
 export * from './inbox.ts';
 export * from './preview.ts';
+export * from './deinflect.ts';
+export * from './jmdict.ts';

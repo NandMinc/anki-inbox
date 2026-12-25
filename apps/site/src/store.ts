@@ -15,8 +15,9 @@ const hash = (secret: string) => createHash('sha256').update(secret).digest('hex
 
 type Row = Record<string, string | number | null>;
 
-/** Every captures column, plus the attached picture's hash. */
-const CAPTURES = 'SELECT *, (SELECT hash FROM images WHERE capture_id = captures.id) AS image FROM captures';
+/** Every captures column, plus the attached picture's hash and whether the site's dictionary lacks the word. */
+const CAPTURES = `SELECT *, (SELECT hash FROM images WHERE capture_id = captures.id) AS image,
+  EXISTS (SELECT 1 FROM left_to_pc WHERE capture_id = captures.id) AS left_to_pc FROM captures`;
 
 /** All data access. Every method that touches a user's data takes the user id. */
 export class Store {
@@ -39,6 +40,7 @@ export class Store {
         lookup TEXT, choice TEXT, problem TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS images (
         capture_id TEXT PRIMARY KEY REFERENCES captures ON DELETE CASCADE, hash TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL);
+      CREATE TABLE IF NOT EXISTS left_to_pc (capture_id TEXT PRIMARY KEY REFERENCES captures ON DELETE CASCADE);
       CREATE INDEX IF NOT EXISTS captures_by_user ON captures (user_id, status, updated_at);
     `);
   }
@@ -113,15 +115,29 @@ export class Store {
     return status === 'incoming' ? items : items.map((item) => ({ ...item, lookup: null }));
   }
 
-  needingLookup(userId: string): InboxItem[] {
-    return this.all(`${CAPTURES} WHERE user_id = ? AND status = 'incoming' AND lookup IS NULL ORDER BY created_at LIMIT 50`, userId).map(toItem);
+  /** For the PC. If the site looks first, that's only the words it doesn't have. */
+  needingLookup(userId: string, siteLooksFirst = false): InboxItem[] {
+    return this.all(`${CAPTURES} WHERE user_id = ? AND status = 'incoming' AND lookup IS NULL ${siteLooksFirst ? 'AND left_to_pc' : ''} ORDER BY created_at LIMIT 50`, userId).map(toItem);
+  }
+
+  /** The oldest word the site hasn't tried yet. The one method that looks across users, so it says whose it is. */
+  nextUnlooked(): { userId: string; id: string; text: string } | null {
+    const row = this.get("SELECT user_id, id, text FROM captures WHERE status = 'incoming' AND lookup IS NULL AND id NOT IN (SELECT capture_id FROM left_to_pc) ORDER BY created_at LIMIT 1");
+    return row ? { userId: String(row.user_id), id: String(row.id), text: String(row.text) } : null;
+  }
+
+  leaveToPc(userId: string, id: string): void {
+    this.run('INSERT OR IGNORE INTO left_to_pc SELECT id FROM captures WHERE user_id = ? AND id = ?', userId, id);
   }
 
   edit(userId: string, id: string, { text, sentence }: { text?: string; sentence?: string }): boolean {
     const item = this.item(userId, id);
     if (item?.status !== 'incoming') return false;
     if (sentence !== undefined) this.run('UPDATE captures SET sentence = ? WHERE id = ?', sentence || null, id);
-    if (text !== undefined && text !== item.text) this.run('UPDATE captures SET text = ?, lookup = NULL, choice = NULL, problem = NULL WHERE id = ?', text, id);
+    if (text !== undefined && text !== item.text) {
+      this.run('UPDATE captures SET text = ?, lookup = NULL, choice = NULL, problem = NULL WHERE id = ?', text, id);
+      this.run('DELETE FROM left_to_pc WHERE capture_id = ?', id);
+    }
     return true;
   }
 
@@ -211,7 +227,7 @@ function toItem(row: Row): InboxItem {
   const json = (value: string | number | null | undefined) => (value ? JSON.parse(String(value)) : null);
   return {
     id: String(row.id), text: String(row.text), sentence: row.sentence ? String(row.sentence) : undefined,
-    source: json(row.source), status: row.status as InboxStatus, lookup: json(row.lookup), choice: json(row.choice),
+    source: json(row.source), status: row.status as InboxStatus, lookup: json(row.lookup), choice: json(row.choice), leftToPc: row.left_to_pc === 1,
     problem: row.problem ? String(row.problem) : null, image: row.image ? String(row.image) : null, createdAt: Number(row.created_at),
   };
 }

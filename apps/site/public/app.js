@@ -52,7 +52,7 @@ function card(item) {
   const picked = candidates.find((c) => picks.has(item.id) && sameWord(c, picks.get(item.id)));
   const shown = item.choice ?? (lookup?.kind === 'clear' ? lookup.candidate : picked);
   const note = !incoming || shown ? null
-    : !lookup ? 'Waiting for your PC to look this up.' : candidates.length ? 'Pick a reading to see its card.' : 'Not in your dictionaries. Edit the word or delete it.';
+    : !lookup ? (item.leftToPc ? "Not in the site's dictionary. Your PC will check yours." : 'Waiting to be looked up.') : candidates.length ? 'Pick a reading to see its card.' : 'Not in your dictionaries. Edit the word or delete it.';
   const send = () => api(`${path}/approve`, 'POST', { choice: shown && { term: shown.term, reading: shown.reading } });
   return el('li', {},
     el('div', {},

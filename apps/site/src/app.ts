@@ -24,7 +24,8 @@ const PAGES: Record<string, [file: string, type: string]> = {
   '/icon-180.png': ['icon-180.png', 'image/png'],
 };
 
-export function createApp(config: Config, store: Store): Hono<Env> {
+/** `siteLooksFirst`: the site has its own dictionary, so the PC is only asked about words that isn't in. */
+export function createApp(config: Config, store: Store, { siteLooksFirst = false } = {}): Hono<Env> {
   const app = new Hono<Env>();
   const secure = config.publicUrl.startsWith('https:');
   const redirectUri = `${config.publicUrl}/auth/google/callback`;
@@ -173,7 +174,7 @@ export function createApp(config: Config, store: Store): Hono<Env> {
   // PC agent
 
   app.get('/api/agent/work', allow('agent'), (c) =>
-    c.json({ lookup: store.needingLookup(c.var.user.id), approved: store.list(c.var.user.id, 'approved') } satisfies AgentWork));
+    c.json({ lookup: store.needingLookup(c.var.user.id, siteLooksFirst), approved: store.list(c.var.user.id, 'approved') } satisfies AgentWork));
   app.get('/api/agent/captures/:id/image', allow('agent'), (c) => {
     const image = store.image(c.var.user.id, c.req.param('id'));
     if (!image) throw new HTTPException(404, { message: 'No picture.' });

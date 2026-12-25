@@ -32,6 +32,8 @@ Follow "Server" below. Only the site is hosted; `apps/pc` runs on each user's ow
 
 The site refuses to start, and says why, if one of these is missing.
 
+The dictionary (JMdict) is inside the image, about 100 MB, and is read from disk. Nothing to set up.
+
 ## Google Cloud Console
 Add `<PUBLIC_URL>/auth/google/callback` as a redirect URI. While the consent screen is in "Testing", every user must also
 be listed there as a test user.
