@@ -19,7 +19,7 @@ Here to host the site? Everything is in `docs/HOSTING.md`.
 
 ## Map
 - `packages/core/`: pure logic shared by every app (capture shape, reading choice, field templates). No I/O.
-- `apps/site/`: Hono + SQLite server (`app.ts` routes, `store.ts` data) and the plain-JS page in `public/`. `backlog.ts` prepares new words: `dictionary.ts` (JMdict), then `pictures.ts`
+- `apps/site/`: Hono + SQLite server (`app.ts` routes, `store.ts` data) and the plain-JS page in `public/`. `backlog.ts` looks new words up in `dictionary.ts` (JMdict)
 - `apps/pc/`: Windows side; `agent.ts` serves the site; talks to Yomitan (`yomitan.ts`) and Anki (`anki.ts`), joined in `pipeline.ts`
 - `Dockerfile`, `compose.yaml`, `.github/workflows/publish.yml`: tested image on every push to `main` (`docs/HOSTING.md`)
 - `docs/`: design and progress

@@ -16,4 +16,3 @@ services:
       GOOGLE_CLIENT_ID: CHANGE
       GOOGLE_CLIENT_SECRET: CHANGE
       ALLOWED_EMAILS: CHANGE@example.com,CHANGE2@example.com
-      # SERPAPI_KEY: optional, see docs/HOSTING.md

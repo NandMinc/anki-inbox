@@ -1,7 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { ImageType } from './image.ts';
-import type { Picture } from './pictures.ts';
 import type { AgentResult, Candidate, Capture, InboxItem, InboxStatus, Resolution } from '@anki-inbox/core';
 
 export interface User { id: string; email: string }
@@ -16,14 +15,9 @@ const hash = (secret: string) => createHash('sha256').update(secret).digest('hex
 
 type Row = Record<string, string | number | null>;
 
-/** Every captures column, plus its pictures without their data. */
-const CAPTURES = `SELECT *,
-  (SELECT hash FROM images WHERE capture_id = captures.id) AS image,
-  (SELECT auto FROM images WHERE capture_id = captures.id) AS image_auto,
-  (SELECT auto_pictures FROM users WHERE id = captures.user_id) AS auto_pictures,
-  (SELECT json_group_array(json_object('hash', hash, 'title', title)) FROM (SELECT hash, title FROM suggestions WHERE capture_id = captures.id ORDER BY place)) AS suggestions
-  FROM captures`;
-const pictureHash = (data: Uint8Array) => createHash('sha256').update(data).digest('hex').slice(0, 16);
+/** Every captures column, plus the attached picture's hash and whether the site's dictionary lacks the word. */
+const CAPTURES = `SELECT *, (SELECT hash FROM images WHERE capture_id = captures.id) AS image,
+  EXISTS (SELECT 1 FROM left_to_pc WHERE capture_id = captures.id) AS left_to_pc FROM captures`;
 
 /** All data access. Every method that touches a user's data takes the user id. */
 export class Store {
@@ -46,29 +40,16 @@ export class Store {
         lookup TEXT, choice TEXT, problem TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS images (
         capture_id TEXT PRIMARY KEY REFERENCES captures ON DELETE CASCADE, hash TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL);
-      CREATE TABLE IF NOT EXISTS suggestions (
-        capture_id TEXT NOT NULL REFERENCES captures ON DELETE CASCADE, place INTEGER NOT NULL, hash TEXT NOT NULL,
-        title TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (capture_id, hash));
+      CREATE TABLE IF NOT EXISTS left_to_pc (capture_id TEXT PRIMARY KEY REFERENCES captures ON DELETE CASCADE);
       CREATE INDEX IF NOT EXISTS captures_by_user ON captures (user_id, status, updated_at);
     `);
-    // Columns added since the first release
-    this.addColumn('users', 'auto_pictures INTEGER NOT NULL DEFAULT 1');
-    this.addColumn('images', 'auto INTEGER NOT NULL DEFAULT 0');
-    this.addColumn('captures', 'looked INTEGER NOT NULL DEFAULT 0'); // the site's own dictionary has been asked
-    this.addColumn('captures', 'pictures INTEGER NOT NULL DEFAULT 0'); // the picture search is over
-    this.addColumn('captures', 'tries INTEGER NOT NULL DEFAULT 0');
-  }
-
-  private addColumn(table: string, column: string): void {
-    const name = column.split(' ')[0];
-    if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === name)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`);
   }
 
   // Users, sessions, keys
 
   /** `subject` is the provider's stable id; emails can change. */
   signIn(subject: string, email: string): { user: User; session: string } {
-    this.run('INSERT INTO users (id, subject, email) VALUES (?, ?, ?) ON CONFLICT (subject) DO UPDATE SET email = excluded.email', randomUUID(), subject, email);
+    this.run('INSERT INTO users VALUES (?, ?, ?) ON CONFLICT (subject) DO UPDATE SET email = excluded.email', randomUUID(), subject, email);
     const user = this.get('SELECT id, email FROM users WHERE subject = ?', subject) as unknown as User;
     const session = token();
     this.run('DELETE FROM sessions WHERE expires_at < ?', Date.now());
@@ -79,14 +60,6 @@ export class Store {
   userBySession(session: string): User | null {
     const row = this.get('SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires_at > ?', hash(session), Date.now());
     return row ? { id: String(row.id), email: String(row.email) } : null;
-  }
-
-  autoPictures(userId: string): boolean {
-    return this.get('SELECT auto_pictures FROM users WHERE id = ?', userId)?.auto_pictures === 1;
-  }
-
-  setAutoPictures(userId: string, on: boolean): void {
-    this.run('UPDATE users SET auto_pictures = ? WHERE id = ?', Number(on), userId);
   }
 
   signOut(session: string): void {
@@ -127,7 +100,7 @@ export class Store {
       return this.item(userId, String(waiting.id))!;
     }
     const id = randomUUID();
-    this.run("INSERT INTO captures (id, user_id, text, sentence, source, status, lookup, choice, problem, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'incoming', NULL, NULL, NULL, ?, ?)", id, userId, text, sentence || null, JSON.stringify(source), Date.now(), Date.now());
+    this.run("INSERT INTO captures VALUES (?, ?, ?, ?, ?, 'incoming', NULL, NULL, NULL, ?, ?)", id, userId, text, sentence || null, JSON.stringify(source), Date.now(), Date.now());
     return this.item(userId, id)!;
   }
 
@@ -142,9 +115,19 @@ export class Store {
     return status === 'incoming' ? items : items.map((item) => ({ ...item, lookup: null }));
   }
 
-  /** For the PC. With a dictionary on the site, that's only the words it doesn't have. */
+  /** For the PC. If the site looks first, that's only the words it doesn't have. */
   needingLookup(userId: string, siteLooksFirst = false): InboxItem[] {
-    return this.all(`${CAPTURES} WHERE user_id = ? AND status = 'incoming' AND lookup IS NULL ${siteLooksFirst ? 'AND looked = 1' : ''} ORDER BY created_at LIMIT 50`, userId).map(toItem);
+    return this.all(`${CAPTURES} WHERE user_id = ? AND status = 'incoming' AND lookup IS NULL ${siteLooksFirst ? 'AND left_to_pc' : ''} ORDER BY created_at LIMIT 50`, userId).map(toItem);
+  }
+
+  /** The oldest word the site hasn't tried yet. The one method that looks across users, so it says whose it is. */
+  nextUnlooked(): { userId: string; id: string; text: string } | null {
+    const row = this.get("SELECT user_id, id, text FROM captures WHERE status = 'incoming' AND lookup IS NULL AND id NOT IN (SELECT capture_id FROM left_to_pc) ORDER BY created_at LIMIT 1");
+    return row ? { userId: String(row.user_id), id: String(row.id), text: String(row.text) } : null;
+  }
+
+  leaveToPc(userId: string, id: string): void {
+    this.run('INSERT OR IGNORE INTO left_to_pc SELECT id FROM captures WHERE user_id = ? AND id = ?', userId, id);
   }
 
   edit(userId: string, id: string, { text, sentence }: { text?: string; sentence?: string }): boolean {
@@ -152,10 +135,8 @@ export class Store {
     if (item?.status !== 'incoming') return false;
     if (sentence !== undefined) this.run('UPDATE captures SET sentence = ? WHERE id = ?', sentence || null, id);
     if (text !== undefined && text !== item.text) {
-      this.run('UPDATE captures SET text = ?, lookup = NULL, choice = NULL, problem = NULL, looked = 0, pictures = 0, tries = 0 WHERE id = ?', text, id);
-      // Pictures found for the old word go; one the user added stays.
-      this.run('DELETE FROM images WHERE capture_id = ? AND hash IN (SELECT hash FROM suggestions WHERE capture_id = ?)', id, id);
-      this.run('DELETE FROM suggestions WHERE capture_id = ?', id);
+      this.run('UPDATE captures SET text = ?, lookup = NULL, choice = NULL, problem = NULL WHERE id = ?', text, id);
+      this.run('DELETE FROM left_to_pc WHERE capture_id = ?', id);
     }
     return true;
   }
@@ -194,19 +175,9 @@ export class Store {
 
   setImage(userId: string, id: string, type: ImageType, data: Uint8Array): boolean {
     if (this.item(userId, id)?.status !== 'incoming') return false;
-    this.run('INSERT OR REPLACE INTO images (capture_id, hash, type, data) VALUES (?, ?, ?, ?)', id, pictureHash(data), type, data);
+    const hash = createHash('sha256').update(data).digest('hex').slice(0, 16);
+    this.run('INSERT OR REPLACE INTO images VALUES (?, ?, ?, ?)', id, hash, type, data);
     return true;
-  }
-
-  /** Puts one of the suggested pictures on the card. */
-  chooseSuggestion(userId: string, id: string, hash: string): boolean {
-    if (this.item(userId, id)?.status !== 'incoming') return false;
-    return this.run('INSERT OR REPLACE INTO images (capture_id, hash, type, data) SELECT capture_id, hash, type, data FROM suggestions WHERE capture_id = ? AND hash = ?', id, hash) > 0;
-  }
-
-  suggestion(userId: string, id: string, hash: string): { type: ImageType; data: Buffer<ArrayBuffer> } | null {
-    const row = this.db.prepare('SELECT s.type, s.data FROM suggestions s JOIN captures c ON c.id = s.capture_id WHERE c.user_id = ? AND c.id = ? AND s.hash = ?').get(userId, id, hash);
-    return row ? { type: row.type as ImageType, data: Buffer.from(row.data as Uint8Array) } : null;
   }
 
   image(userId: string, id: string): { hash: string; type: ImageType; data: Buffer<ArrayBuffer> } | null {
@@ -215,44 +186,7 @@ export class Store {
   }
 
   deleteImage(userId: string, id: string): boolean {
-    if (this.item(userId, id)?.status !== 'incoming') return false;
-    this.run('UPDATE captures SET pictures = 1 WHERE id = ?', id); // they don't want one, so don't go and find another
-    return this.run('DELETE FROM images WHERE capture_id = ?', id) > 0;
-  }
-
-  // The site's own backlog: the only methods that look across users. Each result says whose it is.
-
-  nextUnlooked(): { userId: string; id: string; text: string } | null {
-    const row = this.get("SELECT user_id, id, text FROM captures WHERE status = 'incoming' AND lookup IS NULL AND looked = 0 ORDER BY created_at LIMIT 1");
-    return row ? { userId: String(row.user_id), id: String(row.id), text: String(row.text) } : null;
-  }
-
-  /** Oldest first, but a word whose search failed goes behind the others. */
-  nextWithoutPictures(): { userId: string; id: string; text: string; lookup: Resolution } | null {
-    const row = this.get(`SELECT c.user_id, c.id, c.text, c.lookup FROM captures c JOIN users u ON u.id = c.user_id
-      WHERE c.status = 'incoming' AND c.lookup IS NOT NULL AND c.pictures = 0 AND u.auto_pictures = 1
-        AND NOT EXISTS (SELECT 1 FROM images WHERE capture_id = c.id)
-      ORDER BY c.tries, c.created_at LIMIT 1`);
-    return row ? { userId: String(row.user_id), id: String(row.id), text: String(row.text), lookup: JSON.parse(String(row.lookup)) as Resolution } : null;
-  }
-
-  /** `lookup` is null if the dictionary doesn't have the word: then it's the PC's turn. */
-  saveDictionaryLookup(userId: string, id: string, text: string, lookup: Resolution | null): void {
-    this.run("UPDATE captures SET lookup = ?, looked = 1 WHERE user_id = ? AND id = ? AND text = ? AND status = 'incoming' AND lookup IS NULL", lookup && JSON.stringify(lookup), userId, id, text);
-  }
-
-  /** Ignored if the word was edited or sent on meanwhile. Never replaces a picture that's already there. */
-  savePictures(userId: string, id: string, text: string, pictures: Picture[], useFirst: boolean): void {
-    if (this.run("UPDATE captures SET pictures = 1 WHERE user_id = ? AND id = ? AND text = ? AND status = 'incoming' AND pictures = 0", userId, id, text) === 0) return;
-    pictures.forEach(({ title, type, data }, place) => {
-      this.run('INSERT OR IGNORE INTO suggestions VALUES (?, ?, ?, ?, ?, ?)', id, place, pictureHash(data), title, type, data);
-    });
-    const [first] = pictures;
-    if (first && useFirst) this.run('INSERT OR IGNORE INTO images (capture_id, hash, type, data, auto) VALUES (?, ?, ?, ?, 1)', id, pictureHash(first.data), first.type, first.data);
-  }
-
-  pictureSearchFailed(userId: string, id: string, most: number): void {
-    this.run('UPDATE captures SET tries = tries + 1, pictures = (tries + 1 >= ?) WHERE user_id = ? AND id = ?', most, userId, id);
+    return this.item(userId, id)?.status === 'incoming' && this.run('DELETE FROM images WHERE capture_id = ?', id) > 0;
   }
 
   /** Ignored if the word was edited while the agent was looking it up. */
@@ -269,7 +203,6 @@ export class Store {
     // Not limited to approved items: once the card is in Anki, that's the truth.
     const problem = result.kind === 'duplicate' ? 'Already in Anki' : null;
     const saved = this.run("UPDATE captures SET status = 'added', problem = ?, updated_at = ? WHERE user_id = ? AND id = ?", problem, Date.now(), userId, id) > 0;
-    if (saved) this.run('DELETE FROM suggestions WHERE capture_id = ?', id);
     // The picture is in Anki now, so the server needn't keep it. A duplicate's picture went nowhere.
     if (saved && result.kind === 'added') this.run('DELETE FROM images WHERE capture_id = ?', id);
     return saved;
@@ -291,14 +224,10 @@ export class Store {
 }
 
 function toItem(row: Row): InboxItem {
-  const incoming = row.status === 'incoming';
   const json = (value: string | number | null | undefined) => (value ? JSON.parse(String(value)) : null);
   return {
     id: String(row.id), text: String(row.text), sentence: row.sentence ? String(row.sentence) : undefined,
-    source: json(row.source), status: row.status as InboxStatus, lookup: json(row.lookup), choice: json(row.choice),
-    problem: row.problem ? String(row.problem) : null, image: row.image ? String(row.image) : null, imageAuto: row.image_auto === 1,
-    suggestions: incoming ? json(row.suggestions) : [],
-    waiting: !incoming ? null : !row.lookup ? (row.looked ? 'pc-lookup' : 'lookup') : !row.pictures && !row.image && row.auto_pictures ? 'pictures' : null,
-    createdAt: Number(row.created_at),
+    source: json(row.source), status: row.status as InboxStatus, lookup: json(row.lookup), choice: json(row.choice), leftToPc: row.left_to_pc === 1,
+    problem: row.problem ? String(row.problem) : null, image: row.image ? String(row.image) : null, createdAt: Number(row.created_at),
   };
 }

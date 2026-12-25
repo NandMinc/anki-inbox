@@ -41,7 +41,7 @@ export async function runOnce({ site, yomitan, anki, loadFormat, log }: AgentDep
 }
 
 async function makeCard(yomitan: Yomitan, anki: Anki, format: CardFormat, item: InboxItem, image?: Media): Promise<AgentResult> {
-  const built = await buildCard(yomitan, format, item, item.choice ?? {}, image, item.imageAuto);
+  const built = await buildCard(yomitan, format, item, item.choice ?? {}, image);
   if (built.kind === 'not-found') return { kind: 'returned', problem: 'Not in your Yomitan dictionaries.', lookup: built };
   if (built.kind === 'ambiguous') return { kind: 'returned', problem: 'Pick a reading.', lookup: await lookUp(yomitan, item.text) };
   const result = await addCard(anki, built.card);

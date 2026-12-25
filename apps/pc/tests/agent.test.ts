@@ -97,18 +97,6 @@ it('puts the picture on the card, then lets the site forget it', async () => {
   expect(store.item(user.id, id)).toMatchObject({ status: 'added', image: null });
 });
 
-it("makes the card without a picture the site chose, if the format has no place for one", async () => {
-  const { store, user, anki, capture, run } = setup();
-  const id = capture('猫');
-  await run();
-  store.savePictures(user.id, id, '猫', [{ title: '', type: 'image/jpeg', data: Buffer.from('picture') }], true);
-  expect(store.item(user.id, id)).toMatchObject({ imageAuto: true });
-  store.approve(user.id, id);
-  await run();
-  expect(store.item(user.id, id)?.status).toBe('added');
-  expect(anki.storeMedia).not.toHaveBeenCalled();
-});
-
 it('says so when the card format has no place for the picture', async () => {
   const { store, user, anki, capture, run } = setup();
   const id = capture('猫');

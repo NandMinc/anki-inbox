@@ -41,11 +41,6 @@ const act = (action) => async (event) => {
 };
 const button = (label, action, className = '') => el('button', { type: 'button', textContent: label, className, onclick: act(action) });
 
-const WAITING = {
-  lookup: 'Looking this up…',
-  'pc-lookup': "Not in the site's dictionary. Your PC will check yours.",
-};
-
 const sameWord = (a, b) => a.term === b.term && a.reading === b.reading;
 
 function card(item) {
@@ -57,7 +52,7 @@ function card(item) {
   const picked = candidates.find((c) => picks.has(item.id) && sameWord(c, picks.get(item.id)));
   const shown = item.choice ?? (lookup?.kind === 'clear' ? lookup.candidate : picked);
   const note = !incoming || shown ? null
-    : !lookup ? WAITING[item.waiting] : candidates.length ? 'Pick a reading to see its card.' : 'Not in your dictionaries. Edit the word or delete it.';
+    : !lookup ? (item.leftToPc ? "Not in the site's dictionary. Your PC will check yours." : 'Waiting to be looked up.') : candidates.length ? 'Pick a reading to see its card.' : 'Not in your dictionaries. Edit the word or delete it.';
   const send = () => api(`${path}/approve`, 'POST', { choice: shown && { term: shown.term, reading: shown.reading } });
   return el('li', {},
     el('div', {},
@@ -70,8 +65,6 @@ function card(item) {
     incoming && shown?.preview ? previewBox(shown.preview, !item.sentence)
       : shown?.gloss && el('div', { className: 'gloss', textContent: shown.gloss }),
     item.image && el('img', { className: 'picture', src: `${path}/image?v=${item.image}`, alt: 'Picture for the card' }),
-    incoming && item.suggestions.length > 0 && suggestions(item, path),
-    item.waiting === 'pictures' && el('p', { className: 'note', textContent: 'Looking for a picture…' }),
     el('div', { className: 'actions' },
       incoming && shown && button('Send to Outgoing', send, 'primary'),
       incoming && button('Edit', () => { editing = item.id; }),
@@ -79,17 +72,6 @@ function card(item) {
         : el('button', { type: 'button', textContent: 'Add image', onclick: () => chooseImage(path) })),
       item.status === 'approved' && button('Move back', () => api(`${path}/unapprove`, 'POST', {})),
       button(item.status === 'added' ? 'Remove from list' : 'Delete', () => api(path, 'DELETE'))));
-}
-
-/** Small pictures to choose from. Tapping one puts it on the card; tapping it again takes it off. */
-function suggestions(item, path) {
-  return el('div', { className: 'suggestions', role: 'group', ariaLabel: 'Suggested pictures' }, ...item.suggestions.map(({ hash, title }) => {
-    const used = hash === item.image;
-    const choice = button('', () => (used ? api(`${path}/image`, 'DELETE') : api(`${path}/suggestions/${hash}`, 'POST', {})));
-    choice.append(el('img', { src: `${path}/suggestions/${hash}`, alt: title || 'Suggested picture', loading: 'lazy' }));
-    choice.setAttribute('aria-pressed', String(used));
-    return choice;
-  }));
 }
 
 let imagePath = null;
@@ -201,8 +183,7 @@ $('#image-file').onchange = act(async ({ target }) => {
 $('#tabs').onclick = act(({ target }) => { status = target.closest('[data-status]')?.dataset.status ?? status; editing = null; });
 $('#approve-clear').onclick = act(() => api('/api/captures/approve-clear', 'POST', {}));
 $('#logout').onclick = async () => { await api('/auth/logout', 'POST', {}).catch(() => {}); location.href = '/'; };
-$('#auto-pictures').onchange = act(({ target }) => api('/api/me', 'PATCH', { autoPictures: target.checked }));
-$('#open-devices').onclick = act(async () => { $('#secret').hidden = true; $('#auto-pictures').checked = (await api('/api/me')).autoPictures; await showKeys(); $('#devices').showModal(); });
+$('#open-devices').onclick = act(async () => { $('#secret').hidden = true; await showKeys(); $('#devices').showModal(); });
 $('#new-key').onsubmit = act(async ({ target }) => {
   const { secret } = await api('/api/keys', 'POST', { name: target.elements.name.value, scope: target.scope.value });
   $('#secret code').textContent = secret;

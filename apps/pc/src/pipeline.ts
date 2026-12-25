@@ -52,7 +52,7 @@ export async function lookUp(yomitan: Yomitan, text: string): Promise<Resolution
 
 /** Builds the card Yomitan would have made. `choice` narrows an ambiguous word to one reading. */
 export async function buildCard(
-  yomitan: Yomitan, format: CardFormat, capture: Capture, choice: Partial<Candidate> = {}, image?: Media, imageOptional = false,
+  yomitan: Yomitan, format: CardFormat, capture: Capture, choice: Partial<Candidate> = {}, image?: Media,
 ): Promise<BuildResult> {
   const resolution = resolveCandidates(capture.text, await yomitan.termEntries(capture.text), choice);
   if (resolution.kind !== 'clear') return resolution;
@@ -74,8 +74,7 @@ export async function buildCard(
   const tokens = sentence ? await yomitan.tokenize(sentence) : [];
   const fields = renderFields(format, { ...values, ...contextMarkers({ ...capture, sentence }, tokens, image?.ankiFilename) });
   const html = Object.values(fields).join('\n');
-  // A picture the site picked is a bonus: without room for it, the card is made as before.
-  if (image && !imageOptional && !html.includes(image.ankiFilename)) {
+  if (image && !html.includes(image.ankiFilename)) {
     throw new Error('Your Yomitan card format has no place for a picture. Add {clipboard-image} to a field, or remove the picture.');
   }
   return {
