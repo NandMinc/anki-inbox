@@ -26,13 +26,13 @@
       <li><strong>Check</strong> its card under Incoming, picking a reading if there are several, then send it to Outgoing.</li>
       <li><strong>Study</strong> it. Your PC adds the card and syncs Anki.</li>
     </ol>
-    <p class="note">Your PC looks up new words and adds the cards, so it has to be on for those parts. Until then, words wait here.</p>
+    <p class="note">New words are looked up here and given a picture within a few minutes, so they're ready whenever you are. Only the last step needs your PC on: approved words wait here until then.</p>
 
     <h2>Set up</h2>
     <details>
       <summary>iPhone</summary>
       <ol>
-        <li>In the inbox, open <b>Devices</b> and create a <b>Phone</b> key. Copy it.</li>
+        <li>In the inbox, open <b>Settings</b> and create a <b>Phone</b> key. Copy it.</li>
         <li>In Shortcuts, make a new shortcut. Turn on <b>Show in Share Sheet</b>, accept only <b>Text</b>, and set "If there's no input" to <b>Get Clipboard</b>.</li>
         <li>Add <b>Get Contents of URL</b>:
           <dl>
@@ -51,7 +51,7 @@
       <ol>
         <li>You need Anki with <a href="https://ankiweb.net/shared/info/2055492159">AnkiConnect</a>, Yomitan with <a href="https://github.com/yomidevs/yomitan-api">its local API</a> and an Anki card format, and Node.js.</li>
         <li>Download <a href="https://github.com/NandMinc/anki-inbox">the project</a> and run <code>npm install</code> in its folder.</li>
-        <li>In the inbox, open <b>Devices</b> and create a <b>PC</b> key.</li>
+        <li>In the inbox, open <b>Settings</b> and create a <b>PC</b> key.</li>
         <li>Copy <code>.env.example</code> to <code>.env</code> and set these two lines, without a <code>#</code> in front:
           <pre>SITE_URL=<span data-origin>(this site)</span>
 SITE_KEY=YOUR_KEY</pre>
@@ -63,10 +63,14 @@ SITE_KEY=YOUR_KEY</pre>
     <h2>Good to know</h2>
     <ul class="bullets">
       <li>Save just the word: 絵, not 絵が.</li>
-      <li><b>Add image</b> puts a picture on the card. Your Yomitan card format needs <code>{clipboard-image}</code> in a field.</li>
+      <li>Each new word gets a picture if a fitting one turns up. Tap another to swap it, tap it again for none, or use <b>Add image</b> for your own. Words with several spellings or meanings are left to you. Turn this off under <b>Settings</b>. Your Yomitan card format needs <code>{clipboard-image}</code> in a field.</li>
+      <li>To find pictures, the word itself is sent to Irasutoya and sometimes Google, without anything about you.</li>
       <li>Sign-in is by invitation, and other users can't see your words.</li>
-      <li>Lost a device? Remove its key under <b>Devices</b>.</li>
+      <li>Lost a device? Remove its key under <b>Settings</b>.</li>
     </ul>
+
+    <h2>Credits</h2>
+    <p class="note">Lookups use the <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a> dictionary, the property of the <a href="https://www.edrdg.org/">Electronic Dictionary Research and Development Group</a>, used under its <a href="https://www.edrdg.org/edrdg/licence.html">licence</a>, through <a href="https://github.com/scriptin/jmdict-simplified">jmdict-simplified</a>. Example sentences are from <a href="https://tatoeba.org/">Tatoeba</a> (CC BY). Illustrations are by <a href="https://www.irasutoya.com/">Irasutoya</a>, who keeps the copyright: fine for your own cards, but see its terms before sharing a deck.</p>
   </main>
 </body>
 </html>

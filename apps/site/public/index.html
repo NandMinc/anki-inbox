@@ -28,7 +28,7 @@
       <img class="logo" src="/logo.svg" alt="" width="32" height="32">
       <h1>Anki Inbox</h1>
       <a class="button" href="/about">Guide</a>
-      <button id="open-devices" type="button">Devices</button>
+      <button id="open-devices" type="button">Settings</button>
       <button id="logout" type="button">Sign out</button>
     </header>
     <form id="add">
@@ -47,8 +47,10 @@
     <input id="image-file" type="file" accept="image/*" hidden>
   </div>
 
-  <dialog id="devices" aria-labelledby="devices-title">
-    <h2 id="devices-title">Devices</h2>
+  <dialog id="devices" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+    <label class="check"><input id="auto-pictures" type="checkbox"> Find a picture for each new word</label>
+    <h2>Devices</h2>
     <p>Each device gets its own key. Remove one to cut that device off.</p>
     <ul id="keys"></ul>
     <form id="new-key">

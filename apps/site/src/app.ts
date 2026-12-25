@@ -24,7 +24,8 @@ const PAGES: Record<string, [file: string, type: string]> = {
   '/icon-180.png': ['icon-180.png', 'image/png'],
 };
 
-export function createApp(config: Config, store: Store): Hono<Env> {
+/** `siteLooksFirst`: the site has its own dictionary, so the PC is only asked about words that isn't in. */
+export function createApp(config: Config, store: Store, { siteLooksFirst = false } = {}): Hono<Env> {
   const app = new Hono<Env>();
   const secure = config.publicUrl.startsWith('https:');
   const redirectUri = `${config.publicUrl}/auth/google/callback`;
@@ -101,7 +102,13 @@ export function createApp(config: Config, store: Store): Hono<Env> {
     deleteCookie(c, 'session', cookie);
     return c.json({ ok: true });
   });
-  app.get('/api/me', allow('session'), (c) => c.json({ email: c.var.user.email }));
+  app.get('/api/me', allow('session'), (c) => c.json({ email: c.var.user.email, autoPictures: store.autoPictures(c.var.user.id) }));
+  app.patch('/api/me', allow('session'), async (c) => {
+    const { autoPictures } = await readBody(c);
+    if (typeof autoPictures !== 'boolean') throw new HTTPException(400, { message: 'autoPictures must be true or false.' });
+    store.setAutoPictures(c.var.user.id, autoPictures);
+    return c.json({ ok: true });
+  });
 
   // Intake: every source posts here
 
@@ -162,6 +169,13 @@ export function createApp(config: Config, store: Store): Hono<Env> {
   });
   app.delete('/api/captures/:id/image', allow('session'), (c) => done(c, store.deleteImage(c.var.user.id, c.req.param('id'))));
 
+  app.get('/api/captures/:id/suggestions/:hash', allow('session'), (c) => {
+    const picture = store.suggestion(c.var.user.id, c.req.param('id'), c.req.param('hash'));
+    if (!picture) throw new HTTPException(404, { message: 'No picture.' });
+    return c.body(picture.data, 200, { 'Content-Type': picture.type, 'Cache-Control': 'private, max-age=86400' });
+  });
+  app.post('/api/captures/:id/suggestions/:hash', allow('session'), (c) => done(c, store.chooseSuggestion(c.var.user.id, c.req.param('id'), c.req.param('hash'))));
+
   app.get('/api/keys', allow('session'), (c) => c.json(store.keys(c.var.user.id)));
   app.post('/api/keys', allow('session'), async (c) => {
     const body = await readBody(c);
@@ -173,7 +187,7 @@ export function createApp(config: Config, store: Store): Hono<Env> {
   // PC agent
 
   app.get('/api/agent/work', allow('agent'), (c) =>
-    c.json({ lookup: store.needingLookup(c.var.user.id), approved: store.list(c.var.user.id, 'approved') } satisfies AgentWork));
+    c.json({ lookup: store.needingLookup(c.var.user.id, siteLooksFirst), approved: store.list(c.var.user.id, 'approved') } satisfies AgentWork));
   app.get('/api/agent/captures/:id/image', allow('agent'), (c) => {
     const image = store.image(c.var.user.id, c.req.param('id'));
     if (!image) throw new HTTPException(404, { message: 'No picture.' });

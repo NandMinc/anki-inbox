@@ -32,12 +32,19 @@ Follow "Server" below. Only the site is hosted; `apps/pc` runs on each user's ow
 
 The site refuses to start, and says why, if one of these is missing.
 
+Optional: `SERPAPI_KEY`, for Google Images when Irasutoya has no picture of a word (free: 250 searches a month, for all
+users together). Without it, those words get no picture.
+
+**What it connects to:** Google for sign-in, `www.irasutoya.com` and its picture host, and `serpapi.com` if there's a key.
+It fetches pictures only from the fixed list in `apps/site/src/pictures.ts`, at most one word every 10 seconds. The
+dictionary is inside the image (about 100 MB) and is read from disk.
+
 ## Google Cloud Console
 Add `<PUBLIC_URL>/auth/google/callback` as a redirect URI. While the consent screen is in "Testing", every user must also
 be listed there as a test user.
 
 ## Each person, after it's live
 The server starts with an empty database, so keys made on a local copy don't work there.
-1. Sign in, open Devices, and create a PC key and a Phone key.
+1. Sign in, open Settings, and create a PC key and a Phone key.
 2. On the PC, set `SITE_URL=<PUBLIC_URL>` and `SITE_KEY=<PC key>` in `.env`, then run `npm run pc -- agent`.
 3. On the phone, use the Phone key in the Shortcut.

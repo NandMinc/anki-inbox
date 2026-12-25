@@ -10,6 +10,7 @@
     "pc": "tsx --env-file-if-exists=.env apps/pc/src/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "dictionary": "tsx apps/site/scripts/build-dictionary.ts",
     "site": "tsx --env-file-if-exists=.env apps/site/src/server.ts"
   },
   "devDependencies": {

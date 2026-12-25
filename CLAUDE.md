@@ -13,12 +13,13 @@ Here to host the site? Everything is in `docs/HOSTING.md`.
 | `npm run pc -- preview <word>` | Show the card without touching Anki |
 | `npm run pc -- add <word>` | Add the card to Anki and sync |
 | `npm run site` | Review site at http://localhost:4680 (settings in `.env`) |
-| `npm run pc -- agent` | Look up new words and add approved ones; writes to Anki |
+| `npm run dictionary` | Make `dictionary.db`, so the local site can look words up |
+| `npm run pc -- agent` | Add approved words, look up what the site couldn't; writes to Anki |
 | `npm test` / `npm run typecheck` | Run both before committing |
 
 ## Map
 - `packages/core/`: pure logic shared by every app (capture shape, reading choice, field templates). No I/O.
-- `apps/site/`: Hono + SQLite server (`app.ts` routes, `store.ts` data) and the plain-JS page in `public/`
+- `apps/site/`: Hono + SQLite server (`app.ts` routes, `store.ts` data) and the plain-JS page in `public/`. `backlog.ts` prepares new words: `dictionary.ts` (JMdict), then `pictures.ts`
 - `apps/pc/`: Windows side; `agent.ts` serves the site; talks to Yomitan (`yomitan.ts`) and Anki (`anki.ts`), joined in `pipeline.ts`
 - `Dockerfile`, `compose.yaml`, `.github/workflows/publish.yml`: tested image on every push to `main` (`docs/HOSTING.md`)
 - `docs/`: design and progress

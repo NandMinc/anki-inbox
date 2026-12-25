@@ -14,6 +14,12 @@ export interface InboxItem extends Capture {
   problem: string | null;
   /** Changes with the attached picture's content; null without one. */
   image: string | null;
+  /** The site picked `image` itself, so a card format without room for one just leaves it out. */
+  imageAuto: boolean;
+  /** Pictures to choose from instead, best first. */
+  suggestions: { hash: string; title: string }[];
+  /** What the site is still doing, or what it's waiting for. */
+  waiting: 'lookup' | 'pc-lookup' | 'pictures' | null;
   createdAt: number;
 }
 
